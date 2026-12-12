@@ -51,6 +51,13 @@ static const Finding INVERTED_PERMISSIONS = {
     "Do not give group or others a permission that the owner does not have."
 };
 
+/* The file name after the last '/'. */
+static const char *base_name(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
 /* SUID/SGID files are suspicious in these folders. */
 static int in_unsafe_location(const char *path)
 {
@@ -68,8 +75,7 @@ static int is_sensitive_file(const char *path)
     static const char *const names[] = {
         "id_rsa", "id_ecdsa", "id_ed25519", ".env", ".htpasswd", "shadow"
     };
-    const char *slash = strrchr(path, '/');
-    const char *name = slash ? slash + 1 : path;
+    const char *name = base_name(path);
     size_t length = strlen(name);
 
     for (size_t i = 0; i < COUNT(names); i++)
