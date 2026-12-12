@@ -1,1 +1,10 @@
 
+# Persons 3-4 — Metadata & Permissions
+
+- **Person 3:** `src/metadata.c/.h` — reads uid, gid, size, mode, type with
+  `stat`/`lstat`. Test: `tests/test_metadata.c`.
+- **Person 4:** `src/permission_analyzer.c/.h` — owner/group/others split,
+  symbolic string, SUID/SGID/sticky. Tests:
+  `tests/test_permission_analyzer.c`, `tests/test_special_permissions.c`.
+
+Run from repo root: `make test`
