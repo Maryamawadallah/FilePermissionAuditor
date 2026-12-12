@@ -14,18 +14,29 @@
 
 ## Person 8 — Report writer
 
-The CSV and text report generator (`src/report.c`, `src/report.h`,
-`tests/test_report.c`) is not part of this repository snapshot. The audit CLI
-already calls `report_write_csv()` and `report_write_text()`, so the root
-`Makefile` starts building the `audit` binary automatically once those files
-are added.
+- `src/report.c` / `src/report.h` — CSV and text report generation:
+  - CSV: one row per stored entry, every field quoted, a formula-injection
+    guard for names starting with `=`, `+`, `-` or `@`, and control characters
+    written as `\xNN`.
+  - Text: Scan Summary, findings by rule, then one section per file with its
+    permissions, findings, fixes and score breakdown.
+- `tests/test_report.c` — real scan → CSV + text read back; hostile file names;
+  NULL / bad-path errors.
 
 ## Build and test
 
 From the repository root:
 
 ```sh
-make test-risk
-# once src/report.c exists:
-make audit && sh 07-08_risk_report/tests/test_audit.sh ./build/audit
+make test-risk      # risk + report + end-to-end audit CLI
+make test-report    # report writer only
+make test-audit     # end-to-end audit CLI only
+make audit          # build/audit
+```
+
+The CLI is `build/audit`:
+
+```sh
+./build/audit /some/folder --explain
+./build/audit /some/folder --csv report.csv --report report.txt
 ```
