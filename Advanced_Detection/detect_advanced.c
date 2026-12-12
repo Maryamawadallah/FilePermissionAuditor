@@ -64,6 +64,12 @@ static const Finding WRITABLE_ACCOUNT_FILE = {
     "chmod go-w <path>"
 };
 
+static const Finding HIDDEN_PRIVILEGED = {
+    "A008", "Hidden SUID/SGID file",
+    "A privileged program with a hidden name (starting with a dot) is a common way to hide a backdoor.",
+    "Investigate the file, then: chmod ug-s <path>"
+};
+
 /* The file name after the last '/'. */
 static const char *base_name(const char *path)
 {
@@ -166,4 +172,7 @@ void detect_advanced(FileRecord *record)
 
     if (is_file && is_account_file(path) && (mode & (S_IWGRP | S_IWOTH)))
         add_finding(record, &WRITABLE_ACCOUNT_FILE);
+
+    if (is_file && privileged && base_name(path)[0] == '.')
+        add_finding(record, &HIDDEN_PRIVILEGED);
 }

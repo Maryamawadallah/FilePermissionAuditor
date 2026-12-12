@@ -86,6 +86,12 @@ static void run_tests(void)
     expect(TYPE_FILE,      0664,  "/etc/group",             "A007");
     expect(TYPE_FILE,      0660,  "/etc/sudoers.d/admins",  "A007");
     expect(TYPE_FILE,      0664,  "/srv/app/passwd",        "");
+
+    /* A008: hidden privileged files */
+    expect(TYPE_FILE,      04755, "/usr/bin/.hidden",       "B003 A008");
+    expect(TYPE_FILE,      02755, "/tmp/.x",                "B004 A002 A008");
+    expect(TYPE_FILE,      0755,  "/usr/bin/.hidden",       "");
+    expect(TYPE_DIRECTORY, 02755, "/srv/.team",             "B005");
 }
 
 /* Reads the type and mode of one real path, then runs the engine on it. */
