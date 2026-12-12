@@ -61,6 +61,14 @@ static void run_tests(void)
     expect(TYPE_FILE,      0460,  "/srv/app/data.txt",      "A006");
     expect(TYPE_SYMLINK,   0777,  "/srv/app/link",          "");
 
+    /* SGID versions of A001 / A002, and every unsafe folder */
+    expect(TYPE_FILE,      02775, "/usr/bin/tool",          "B004 A001");
+    expect(TYPE_FILE,      02755, "/var/tmp/x",             "B004 A002");
+    expect(TYPE_FILE,      04755, "/dev/shm/x",             "B003 A002");
+    expect(TYPE_FILE,      04755, "/home/user/bin/x",       "B003 A002");
+    expect(TYPE_FILE,      04755, "/tmpfoo/x",              "B003");
+    expect(TYPE_OTHER,     0666,  "/dev/null",              "");
+
     /* more sensitive names; gshadow is 0640 root:shadow like shadow */
     expect(TYPE_FILE,      0644,  "/srv/app/server.key",    "A005");
     expect(TYPE_FILE,      0644,  "/srv/app/.htpasswd",     "A005");
