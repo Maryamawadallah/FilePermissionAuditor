@@ -1,0 +1,403 @@
+File Permission Auditor — test evidence
+Date: 2026-12-12 22:10 UTC
+Platform: Linux 6.18.40.1-microsoft-standard-WSL2 x86_64
+Compiler: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+Python:   Python 3.14.4
+
+Command: make clean && make && make test-all
+Exit status: 0
+
+================ BUILD ================
+mkdir -p build
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/scanner 01-02_scanner/src/scanner.c 01-02_scanner/src/file_system.c 03-04_metadata_permissions/src/metadata.c 03-04_metadata_permissions/src/permission_analyzer.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/classify_paths 01-02_scanner/src/classify_paths.c 01-02_scanner/src/file_system.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/test_file_system \
+	01-02_scanner/tests/test_file_system.c 01-02_scanner/src/file_system.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/test_metadata 03-04_metadata_permissions/tests/test_metadata.c 03-04_metadata_permissions/src/metadata.c 01-02_scanner/src/file_system.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/test_permissions \
+	03-04_metadata_permissions/tests/test_permission_analyzer.c 03-04_metadata_permissions/src/permission_analyzer.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/test_special_permissions \
+	03-04_metadata_permissions/tests/test_special_permissions.c 03-04_metadata_permissions/src/permission_analyzer.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/test_basic \
+	05-06_detection/tests/test_basic.c 05-06_detection/src/detection.c 05-06_detection/src/detect_basic.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/test_detection 05-06_detection/tests/test_detection.c 05-06_detection/src/detection.c 05-06_detection/src/detect_basic.c 05-06_detection/src/detect_advanced.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/test_risk \
+	07-08_risk_report/tests/test_risk.c 07-08_risk_report/src/risk.c 05-06_detection/src/detection.c 05-06_detection/src/detect_basic.c 05-06_detection/src/detect_advanced.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/test_report \
+	07-08_risk_report/tests/test_report.c 07-08_risk_report/src/audit.c 07-08_risk_report/src/risk.c 07-08_risk_report/src/report.c 03-04_metadata_permissions/src/metadata.c 01-02_scanner/src/file_system.c 03-04_metadata_permissions/src/permission_analyzer.c 05-06_detection/src/detection.c 05-06_detection/src/detect_basic.c 05-06_detection/src/detect_advanced.c
+cc -Wall -Wextra -std=gnu11 -g -I01-02_scanner/src -I03-04_metadata_permissions/src -I05-06_detection/src -I07-08_risk_report/src -o build/audit 07-08_risk_report/src/audit.c 07-08_risk_report/src/risk.c 07-08_risk_report/src/report.c 03-04_metadata_permissions/src/metadata.c 01-02_scanner/src/file_system.c 03-04_metadata_permissions/src/permission_analyzer.c 05-06_detection/src/detection.c 05-06_detection/src/detect_basic.c 05-06_detection/src/detect_advanced.c 07-08_risk_report/src/audit_cli.c
+
+================ TEST-ALL ==============
+== file system ==
+== Basic types ==
+  PASS  regular file
+  PASS  directory
+  PASS  FIFO
+  PASS  unix socket
+  PASS  char device (/dev/null)
+  PASS  block device
+== Symlinks (never followed) ==
+  PASS  valid symlink to file
+  PASS  symlink to directory is SYMLINK, not DIR
+  PASS  broken symlink (ENOENT)
+  PASS  symlink loop loop1<->loop2 (ELOOP)
+  PASS  symlink to '.' is a SYMLINK (scanner must not recurse)
+== Names ==
+  PASS  spaces / UTF-8 / wildcard chars in name
+== Errors ==
+  PASS  missing file -> FS_ERROR/ENOENT
+  PASS  NULL path -> FS_ERROR/EINVAL
+  PASS  empty path -> FS_ERROR/EINVAL
+  PASS  err_out == NULL is allowed
+  PASS  path too long -> FS_ERROR/ENAMETOOLONG
+  PASS  unreadable dir itself is still DIR
+  PASS  inside unreadable dir -> FS_ERROR/EACCES
+== get_file_type_stat ==
+  PASS  returns the lstat data too
+  PASS  stat data describes the link itself
+== file_type_name ==
+  PASS  names
+
+Result: 22 passed, 0 failed, 0 skipped
+== metadata ==
+PASS: Metadata read successfully
+UID: 1000
+GID: 1000
+File Size: 779 bytes
+Permission Mode: 0777
+File Type: FILE
+== permissions ==
+PASS: Permission analysis successful
+Owner: rwx
+Group: r-x
+Others: r-x
+Symbolic: rwxr-xr-x
+== special permissions ==
+PASS: Mode 0644 -> rw-r--r--
+PASS: Mode 0755 -> rwxr-xr-x
+PASS: Mode 4755 -> rwsr-xr-x
+PASS: Mode 2755 -> rwxr-sr-x
+PASS: Mode 1755 -> rwxr-xr-t
+PASS: Mode 4644 -> rwSr--r--
+PASS: Mode 2644 -> rw-r-Sr--
+PASS: Mode 1644 -> rw-r--r-T
+
+ALL TESTS PASSED SUCCESSFULLY!
+== basic detection ==
+PASS 0644 /srv/app/data.txt    expected [] got []
+PASS 0666 /srv/app/data.txt    expected [B001] got [B001]
+PASS 0777 /srv/app/run.sh      expected [B001] got [B001]
+PASS 0777 /srv/upload          expected [B001] got [B001]
+PASS 1777 /tmp                 expected [B002] got [B002]
+PASS 1666 /srv/app/data.txt    expected [B001] got [B001]
+PASS 4755 /usr/bin/tool        expected [B003] got [B003]
+PASS 4755 /srv/team            expected [] got []
+PASS 2755 /usr/bin/tool        expected [B004] got [B004]
+PASS 2755 /srv/team            expected [B005] got [B005]
+PASS 6755 /usr/bin/tool        expected [B003 B004] got [B003 B004]
+PASS 4757 /usr/bin/tool        expected [B001 B003] got [B001 B003]
+PASS 3777 /srv/shared          expected [B002 B005] got [B002 B005]
+PASS 0777 /srv/app/link        expected [] got []
+PASS 0666 /dev/null            expected [] got []
+
+0 test(s) failed
+== detection ==
+PASS 0644 /srv/app/data.txt          expected [] got []
+PASS 0666 /srv/app/data.txt          expected [B001] got [B001]
+PASS 4755 /usr/bin/tool              expected [B003] got [B003]
+PASS 2755 /usr/bin/tool              expected [B004] got [B004]
+PASS 2755 /srv/team                  expected [B005] got [B005]
+PASS 4755 /srv/team                  expected [] got []
+PASS 1777 /tmp                       expected [B002] got [B002]
+PASS 0777 /srv/upload                expected [B001 A003] got [B001 A003]
+PASS 0777 /srv/app/run.sh            expected [B001 A004] got [B001 A004]
+PASS 4757 /usr/bin/tool              expected [B001 B003 A001 A004] got [B001 B003 A001 A004]
+PASS 4755 /tmp/shell                 expected [B003 A002] got [B003 A002]
+PASS 0644 /home/user/.ssh/id_rsa     expected [A005] got [A005]
+PASS 0640 /etc/shadow                expected [] got []
+PASS 0644 /etc/shadow                expected [A005] got [A005]
+PASS 0660 /etc/shadow                expected [A005] got [A005]
+PASS 0600 /home/user/.ssh/id_rsa     expected [] got []
+PASS 0640 /home/user/.ssh/id_rsa     expected [A005] got [A005]
+PASS 0640 /srv/app/.env              expected [A005] got [A005]
+PASS 0460 /srv/app/data.txt          expected [A006] got [A006]
+PASS 0777 /srv/app/link              expected [] got []
+PASS 2775 /usr/bin/tool              expected [B004 A001] got [B004 A001]
+PASS 2755 /var/tmp/x                 expected [B004 A002] got [B004 A002]
+PASS 4755 /dev/shm/x                 expected [B003 A002] got [B003 A002]
+PASS 4755 /home/user/bin/x           expected [B003 A002] got [B003 A002]
+PASS 4755 /tmpfoo/x                  expected [B003] got [B003]
+PASS 0666 /dev/null                  expected [] got []
+PASS 0644 /srv/app/server.key        expected [A005] got [A005]
+PASS 0644 /srv/app/.htpasswd         expected [A005] got [A005]
+PASS 0644 /home/u/.ssh/id_ed25519    expected [A005] got [A005]
+PASS 0644 /home/u/.ssh/id_rsa.pub    expected [] got []
+PASS 0640 /etc/gshadow               expected [] got []
+PASS 0644 /etc/gshadow               expected [A005] got [A005]
+PASS 0660 /etc/gshadow               expected [A005] got [A005]
+PASS 0640 /srv/backup/gshadow        expected [A005] got [A005]
+PASS 0640 /etc/ssl/private/ssl-cert-snakeoil.key expected [] got []
+PASS 0644 /etc/ssl/private/ssl-cert-snakeoil.key expected [A005] got [A005]
+PASS 0660 /etc/ssl/private/ssl-cert-snakeoil.key expected [A005] got [A005]
+PASS 0640 /etc/ssl/private.key       expected [A005] got [A005]
+PASS 0640 /srv/app/server.key        expected [A005] got [A005]
+PASS 0644 /etc/passwd                expected [] got []
+PASS 0440 /etc/sudoers               expected [] got []
+PASS 0664 /etc/passwd                expected [A007] got [A007]
+PASS 0666 /etc/passwd                expected [B001 A007] got [B001 A007]
+PASS 0664 /etc/group                 expected [A007] got [A007]
+PASS 0660 /etc/sudoers.d/admins      expected [A007] got [A007]
+PASS 0664 /srv/app/passwd            expected [] got []
+PASS 4755 /usr/bin/.hidden           expected [B003 A008] got [B003 A008]
+PASS 2755 /tmp/.x                    expected [B004 A002 A008] got [B004 A002 A008]
+PASS 0755 /usr/bin/.hidden           expected [] got []
+PASS 2755 /srv/.team                 expected [B005] got [B005]
+
+0 test(s) failed
+== risk ==
+== scenarios ==
+  PASS 00644 uid=1000 /srv/app/data.txt      ->   0 NONE   []
+  PASS 00600 uid=1000 /home/u/.ssh/id_rsa    ->   0 NONE   []
+  PASS 00640 uid=0    /etc/shadow            ->   0 NONE   []
+  PASS 00777 uid=1000 /srv/app/link          ->   0 NONE   []
+  PASS 00666 uid=0    /dev/null              ->   0 NONE   []
+  PASS 00666 uid=1000 /srv/app/data.txt      ->  40 MEDIUM [B001]
+  PASS 00666 uid=0    /etc/app.conf          ->  50 MEDIUM [B001 C02]
+  PASS 00666 uid=1000 /etcetera/data         ->  40 MEDIUM [B001]
+  PASS 00777 uid=1000 /srv/app/run.sh        ->  70 HIGH   [B001 A004]
+  PASS 00777 uid=0    /usr/bin/helper        ->  80 HIGH   [B001 A004 C02]
+  PASS 00777 uid=1000 /srv/upload            ->  65 MEDIUM [B001 A003]
+  PASS 00777 uid=0    /etc/cron.d            ->  75 HIGH   [B001 A003 C02]
+  PASS 00777 uid=0    /etc                   ->  75 HIGH   [B001 A003 C02]
+  PASS 01777 uid=0    /tmp                   ->  10 LOW    [B002]
+  PASS 04755 uid=0    /usr/bin/passwd        ->  25 LOW    [B003 C01 C04]
+  PASS 04755 uid=0    /usr/bin/sudo          ->  25 LOW    [B003 C01 C04]
+  PASS 04755 uid=0    /usr/bin/tool          ->  45 MEDIUM [B003 C01]
+  PASS 04755 uid=0    /tmp/passwd            ->  80 HIGH   [B003 A002 C01]
+  PASS 04755 uid=1000 /usr/bin/passwd        ->  35 LOW    [B003]
+  PASS 04755 uid=1000 /home/kali/bin/x       ->  70 HIGH   [B003 A002]
+  PASS 02755 uid=0    /usr/bin/crontab       ->   5 LOW    [B004 C04]
+  PASS 02755 uid=1000 /usr/local/bin/tool    ->  25 LOW    [B004]
+  PASS 02755 uid=1000 /tmp/x                 ->  60 MEDIUM [B004 A002]
+  PASS 02755 uid=1000 /srv/team              ->  10 LOW    [B005]
+  PASS 04775 uid=1000 /opt/tool              ->  85 HIGH   [B003 A001 F01]
+  PASS 04775 uid=0    /usr/bin/tool          ->  85 HIGH   [B003 A001 C01]
+  PASS 04757 uid=0    /usr/bin/tool          -> 100 HIGH   [B001 B003 A001 A004 C01 C02 CAP]
+  PASS 00644 uid=1000 /home/u/.ssh/id_rsa    ->  70 HIGH   [A005 C03]
+  PASS 00640 uid=1000 /home/u/.ssh/id_rsa    ->  45 MEDIUM [A005]
+  PASS 00644 uid=0    /etc/shadow            ->  70 HIGH   [A005 C03]
+  PASS 00660 uid=0    /etc/shadow            ->  70 HIGH   [A005 C03]
+  PASS 00460 uid=1000 /srv/app/data.txt      ->  10 LOW    [A006]
+== every mode ==
+  114688 evaluations
+== every rule mix ==
+  40960 combinations
+== levels and rule table ==
+== edge cases ==
+== summary ==
+
+Result: 117 passed, 0 failed
+== report ==
+
+Result: 44 passed, 0 failed
+== scanner integration ==
+Running scanner...
+Running classifier...
+PASS: file.txt
+PASS: subdir
+PASS: nested.txt
+PASS: Type summary generated
+All scanner integration tests passed.
+P1-P8 TESTS PASSED
+./build/test_detection
+PASS 0644 /srv/app/data.txt          expected [] got []
+PASS 0666 /srv/app/data.txt          expected [B001] got [B001]
+PASS 4755 /usr/bin/tool              expected [B003] got [B003]
+PASS 2755 /usr/bin/tool              expected [B004] got [B004]
+PASS 2755 /srv/team                  expected [B005] got [B005]
+PASS 4755 /srv/team                  expected [] got []
+PASS 1777 /tmp                       expected [B002] got [B002]
+PASS 0777 /srv/upload                expected [B001 A003] got [B001 A003]
+PASS 0777 /srv/app/run.sh            expected [B001 A004] got [B001 A004]
+PASS 4757 /usr/bin/tool              expected [B001 B003 A001 A004] got [B001 B003 A001 A004]
+PASS 4755 /tmp/shell                 expected [B003 A002] got [B003 A002]
+PASS 0644 /home/user/.ssh/id_rsa     expected [A005] got [A005]
+PASS 0640 /etc/shadow                expected [] got []
+PASS 0644 /etc/shadow                expected [A005] got [A005]
+PASS 0660 /etc/shadow                expected [A005] got [A005]
+PASS 0600 /home/user/.ssh/id_rsa     expected [] got []
+PASS 0640 /home/user/.ssh/id_rsa     expected [A005] got [A005]
+PASS 0640 /srv/app/.env              expected [A005] got [A005]
+PASS 0460 /srv/app/data.txt          expected [A006] got [A006]
+PASS 0777 /srv/app/link              expected [] got []
+PASS 2775 /usr/bin/tool              expected [B004 A001] got [B004 A001]
+PASS 2755 /var/tmp/x                 expected [B004 A002] got [B004 A002]
+PASS 4755 /dev/shm/x                 expected [B003 A002] got [B003 A002]
+PASS 4755 /home/user/bin/x           expected [B003 A002] got [B003 A002]
+PASS 4755 /tmpfoo/x                  expected [B003] got [B003]
+PASS 0666 /dev/null                  expected [] got []
+PASS 0644 /srv/app/server.key        expected [A005] got [A005]
+PASS 0644 /srv/app/.htpasswd         expected [A005] got [A005]
+PASS 0644 /home/u/.ssh/id_ed25519    expected [A005] got [A005]
+PASS 0644 /home/u/.ssh/id_rsa.pub    expected [] got []
+PASS 0640 /etc/gshadow               expected [] got []
+PASS 0644 /etc/gshadow               expected [A005] got [A005]
+PASS 0660 /etc/gshadow               expected [A005] got [A005]
+PASS 0640 /srv/backup/gshadow        expected [A005] got [A005]
+PASS 0640 /etc/ssl/private/ssl-cert-snakeoil.key expected [] got []
+PASS 0644 /etc/ssl/private/ssl-cert-snakeoil.key expected [A005] got [A005]
+PASS 0660 /etc/ssl/private/ssl-cert-snakeoil.key expected [A005] got [A005]
+PASS 0640 /etc/ssl/private.key       expected [A005] got [A005]
+PASS 0640 /srv/app/server.key        expected [A005] got [A005]
+PASS 0644 /etc/passwd                expected [] got []
+PASS 0440 /etc/sudoers               expected [] got []
+PASS 0664 /etc/passwd                expected [A007] got [A007]
+PASS 0666 /etc/passwd                expected [B001 A007] got [B001 A007]
+PASS 0664 /etc/group                 expected [A007] got [A007]
+PASS 0660 /etc/sudoers.d/admins      expected [A007] got [A007]
+PASS 0664 /srv/app/passwd            expected [] got []
+PASS 4755 /usr/bin/.hidden           expected [B003 A008] got [B003 A008]
+PASS 2755 /tmp/.x                    expected [B004 A002 A008] got [B004 A002 A008]
+PASS 0755 /usr/bin/.hidden           expected [] got []
+PASS 2755 /srv/.team                 expected [B005] got [B005]
+
+0 test(s) failed
+./build/test_risk
+== scenarios ==
+  PASS 00644 uid=1000 /srv/app/data.txt      ->   0 NONE   []
+  PASS 00600 uid=1000 /home/u/.ssh/id_rsa    ->   0 NONE   []
+  PASS 00640 uid=0    /etc/shadow            ->   0 NONE   []
+  PASS 00777 uid=1000 /srv/app/link          ->   0 NONE   []
+  PASS 00666 uid=0    /dev/null              ->   0 NONE   []
+  PASS 00666 uid=1000 /srv/app/data.txt      ->  40 MEDIUM [B001]
+  PASS 00666 uid=0    /etc/app.conf          ->  50 MEDIUM [B001 C02]
+  PASS 00666 uid=1000 /etcetera/data         ->  40 MEDIUM [B001]
+  PASS 00777 uid=1000 /srv/app/run.sh        ->  70 HIGH   [B001 A004]
+  PASS 00777 uid=0    /usr/bin/helper        ->  80 HIGH   [B001 A004 C02]
+  PASS 00777 uid=1000 /srv/upload            ->  65 MEDIUM [B001 A003]
+  PASS 00777 uid=0    /etc/cron.d            ->  75 HIGH   [B001 A003 C02]
+  PASS 00777 uid=0    /etc                   ->  75 HIGH   [B001 A003 C02]
+  PASS 01777 uid=0    /tmp                   ->  10 LOW    [B002]
+  PASS 04755 uid=0    /usr/bin/passwd        ->  25 LOW    [B003 C01 C04]
+  PASS 04755 uid=0    /usr/bin/sudo          ->  25 LOW    [B003 C01 C04]
+  PASS 04755 uid=0    /usr/bin/tool          ->  45 MEDIUM [B003 C01]
+  PASS 04755 uid=0    /tmp/passwd            ->  80 HIGH   [B003 A002 C01]
+  PASS 04755 uid=1000 /usr/bin/passwd        ->  35 LOW    [B003]
+  PASS 04755 uid=1000 /home/kali/bin/x       ->  70 HIGH   [B003 A002]
+  PASS 02755 uid=0    /usr/bin/crontab       ->   5 LOW    [B004 C04]
+  PASS 02755 uid=1000 /usr/local/bin/tool    ->  25 LOW    [B004]
+  PASS 02755 uid=1000 /tmp/x                 ->  60 MEDIUM [B004 A002]
+  PASS 02755 uid=1000 /srv/team              ->  10 LOW    [B005]
+  PASS 04775 uid=1000 /opt/tool              ->  85 HIGH   [B003 A001 F01]
+  PASS 04775 uid=0    /usr/bin/tool          ->  85 HIGH   [B003 A001 C01]
+  PASS 04757 uid=0    /usr/bin/tool          -> 100 HIGH   [B001 B003 A001 A004 C01 C02 CAP]
+  PASS 00644 uid=1000 /home/u/.ssh/id_rsa    ->  70 HIGH   [A005 C03]
+  PASS 00640 uid=1000 /home/u/.ssh/id_rsa    ->  45 MEDIUM [A005]
+  PASS 00644 uid=0    /etc/shadow            ->  70 HIGH   [A005 C03]
+  PASS 00660 uid=0    /etc/shadow            ->  70 HIGH   [A005 C03]
+  PASS 00460 uid=1000 /srv/app/data.txt      ->  10 LOW    [A006]
+== every mode ==
+  114688 evaluations
+== every rule mix ==
+  40960 combinations
+== levels and rule table ==
+== edge cases ==
+== summary ==
+
+Result: 117 passed, 0 failed
+./build/test_report
+
+Result: 44 passed, 0 failed
+sh 07-08_risk_report/tests/test_audit.sh ./build/audit
+== summary totals ==
+PASS: entries counted
+PASS: no read errors
+PASS: 3 HIGH
+PASS: 3 MEDIUM
+PASS: 2 LOW
+PASS: 5 NONE
+PASS: dangerous = 6
+PASS: overall HIGH
+PASS: rule hits B001
+PASS: rule hits A002
+== every file got the expected score ==
+PASS: run.sh
+PASS: suid_tool
+PASS: id_rsa
+PASS: open_dir
+PASS: sgid_tool
+PASS: world.txt
+PASS: shared
+PASS: team
+PASS: clean file is not listed
+PASS: symlink is not listed
+== order ==
+PASS: highest score first
+== filters ==
+PASS: --min high lists 3
+PASS: --min high only HIGH
+PASS: --top 2 lists 2
+PASS: --top says what is left
+PASS: --all lists all 13
+PASS: --all lists clean file
+== --explain ==
+PASS: world-writable points
+PASS: executable add-on
+PASS: open key adjustment
+== --csv / --report (Person 8) ==
+PASS: CSV file is created
+PASS: text report is created
+PASS: CSV has header + 8 rows
+PASS: CSV header
+PASS: CSV run.sh row
+PASS: CSV has no clean file
+PASS: report has Scan Summary
+PASS: report dangerous = 6
+PASS: report file section
+PASS: report score breakdown
+PASS: bad --csv path -> exit 1
+PASS: --csv without value -> exit 1
+== hostile file names ==
+PASS: no raw escape character in the output
+PASS: escape shown as text
+PASS: newline shown as text
+PASS: both files found
+== a clean folder ==
+PASS: overall NONE
+PASS: nothing listed
+PASS: nothing dangerous
+== kernel views (/proc, /sys) ==
+PASS: a scan that starts at /proc is not skipped
+PASS: ...and it really read /proc
+SKIP: scan of / (slow). Run: make test-full
+== errors ==
+PASS: missing path -> exit 1
+PASS: a file instead of a folder -> exit 1
+PASS: bad --min value -> exit 1
+PASS: bad --top value -> exit 1
+PASS: unknown option -> exit 1
+== unreadable folder (normal user only) ==
+PASS: error counted
+PASS: -v names the unreadable path
+
+Result: 58 passed, 0 failed
+python3 09-10_gui/test_backend.py
+test_counts (__main__.BackendTests.test_counts) ... ok
+test_every_finding_has_details (__main__.BackendTests.test_every_finding_has_details) ... ok
+test_export (__main__.BackendTests.test_export) ... ok
+test_hostile_names_are_harmless (__main__.BackendTests.test_hostile_names_are_harmless) ... ok
+test_levels (__main__.BackendTests.test_levels) ... ok
+test_permissions_and_owner (__main__.BackendTests.test_permissions_and_owner) ... ok
+test_report_details_match (__main__.BackendTests.test_report_details_match) ... ok
+test_symlink_is_not_scored (__main__.BackendTests.test_symlink_is_not_scored) ... ok
+test_cancel (__main__.ErrorTests.test_cancel) ... ok
+test_empty_path (__main__.ErrorTests.test_empty_path) ... ok
+test_file_instead_of_folder (__main__.ErrorTests.test_file_instead_of_folder) ... ok
+test_missing_folder (__main__.ErrorTests.test_missing_folder) ... ok
+test_unreadable_subfolder_is_counted (__main__.ErrorTests.test_unreadable_subfolder_is_counted) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.238s
+
+OK
+ALL PROJECT TESTS PASSED (Persons 1-10)
