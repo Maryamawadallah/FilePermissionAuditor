@@ -58,11 +58,30 @@ static const Finding INVERTED_PERMISSIONS = {
     "Do not give group or others a permission that the owner does not have."
 };
 
+static const Finding WRITABLE_ACCOUNT_FILE = {
+    "A007", "Writable system account file",
+    "Users other than the owner can change accounts or sudo rights (for example add a second root user).",
+    "chmod go-w <path>"
+};
+
 /* The file name after the last '/'. */
 static const char *base_name(const char *path)
 {
     const char *slash = strrchr(path, '/');
     return slash ? slash + 1 : path;
+}
+
+/* Files that decide who has an account or root rights. Readable by everyone
+   is normal for most of them; writable by group or others is not. */
+static int is_account_file(const char *path)
+{
+    static const char *const files[] = { "/etc/passwd", "/etc/group", "/etc/sudoers" };
+    static const char sudoers_dir[] = "/etc/sudoers.d/";
+
+    for (size_t i = 0; i < COUNT(files); i++)
+        if (strcmp(path, files[i]) == 0)
+            return 1;
+    return strncmp(path, sudoers_dir, strlen(sudoers_dir)) == 0;
 }
 
 /* SUID/SGID files are suspicious in these folders. */
@@ -144,4 +163,7 @@ void detect_advanced(FileRecord *record)
 
     if ((group | others) & ~owner)
         add_finding(record, &INVERTED_PERMISSIONS);
+
+    if (is_file && is_account_file(path) && (mode & (S_IWGRP | S_IWOTH)))
+        add_finding(record, &WRITABLE_ACCOUNT_FILE);
 }

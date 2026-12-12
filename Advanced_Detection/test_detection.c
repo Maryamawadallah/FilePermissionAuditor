@@ -77,6 +77,15 @@ static void run_tests(void)
     expect(TYPE_FILE,      0660,  "/etc/ssl/private/ssl-cert-snakeoil.key", "A005");
     expect(TYPE_FILE,      0640,  "/etc/ssl/private.key",   "A005");
     expect(TYPE_FILE,      0640,  "/srv/app/server.key",    "A005");
+
+    /* A007: account files writable by group or others */
+    expect(TYPE_FILE,      0644,  "/etc/passwd",            "");
+    expect(TYPE_FILE,      0440,  "/etc/sudoers",           "");
+    expect(TYPE_FILE,      0664,  "/etc/passwd",            "A007");
+    expect(TYPE_FILE,      0666,  "/etc/passwd",            "B001 A007");
+    expect(TYPE_FILE,      0664,  "/etc/group",             "A007");
+    expect(TYPE_FILE,      0660,  "/etc/sudoers.d/admins",  "A007");
+    expect(TYPE_FILE,      0664,  "/srv/app/passwd",        "");
 }
 
 /* Reads the type and mode of one real path, then runs the engine on it. */
