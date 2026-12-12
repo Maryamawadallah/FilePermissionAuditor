@@ -70,6 +70,13 @@ static void run_tests(void)
     expect(TYPE_FILE,      0644,  "/etc/gshadow",           "A005");
     expect(TYPE_FILE,      0660,  "/etc/gshadow",           "A005");
     expect(TYPE_FILE,      0640,  "/srv/backup/gshadow",    "A005");
+
+    /* TLS keys: 0640 root:ssl-cert is normal in /etc/ssl/private only */
+    expect(TYPE_FILE,      0640,  "/etc/ssl/private/ssl-cert-snakeoil.key", "");
+    expect(TYPE_FILE,      0644,  "/etc/ssl/private/ssl-cert-snakeoil.key", "A005");
+    expect(TYPE_FILE,      0660,  "/etc/ssl/private/ssl-cert-snakeoil.key", "A005");
+    expect(TYPE_FILE,      0640,  "/etc/ssl/private.key",   "A005");
+    expect(TYPE_FILE,      0640,  "/srv/app/server.key",    "A005");
 }
 
 /* Reads the type and mode of one real path, then runs the engine on it. */

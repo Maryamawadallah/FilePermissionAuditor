@@ -45,6 +45,13 @@ static const Finding EXPOSED_SHADOW = {
     "chmod g-w,o-rw <path>"
 };
 
+/* Same rule for private TLS keys in /etc/ssl/private (group ssl-cert may read). */
+static const Finding EXPOSED_TLS_KEY = {
+    "A005", "Exposed sensitive file",
+    "A private TLS key can be read by others, or changed by users other than the owner.",
+    "chmod g-w,o-rw <path>"
+};
+
 static const Finding INVERTED_PERMISSIONS = {
     "A006", "Group/others have more access than owner",
     "This unusual pattern usually means the permissions were set by mistake.",
@@ -113,16 +120,21 @@ void detect_advanced(FileRecord *record)
 
     if (is_file && is_sensitive_file(path)) {
         /* Ubuntu, Debian and Kali keep /etc/shadow and /etc/gshadow as
-           0640 root:shadow, so group read is normal for those files only. */
+           0640 root:shadow, and keys in /etc/ssl/private as 0640 root:ssl-cert
+           (e.g. ssl-cert-snakeoil.key). Group read is normal for those only. */
+        static const char tls_dir[] = "/etc/ssl/private/";
         int is_shadow = (strcmp(path, "/etc/shadow") == 0 ||
                          strcmp(path, "/etc/gshadow") == 0);
+        int is_tls_key = (strncmp(path, tls_dir, strlen(tls_dir)) == 0);
         mode_t exposed = S_IWGRP | S_IROTH | S_IWOTH;
 
-        if (!is_shadow)
+        if (!is_shadow && !is_tls_key)
             exposed |= S_IRGRP;
 
         if (mode & exposed)
-            add_finding(record, is_shadow ? &EXPOSED_SHADOW : &EXPOSED_SENSITIVE);
+            add_finding(record, is_shadow  ? &EXPOSED_SHADOW
+                              : is_tls_key ? &EXPOSED_TLS_KEY
+                                           : &EXPOSED_SENSITIVE);
     }
 
     /* Compare the three rwx groups, e.g. 0460: group can write, owner cannot. */
