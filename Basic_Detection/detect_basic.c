@@ -17,7 +17,7 @@ static const Finding WORLD_WRITABLE_STICKY = {
 
 static const Finding SUID_FILE = {
     "B003", "SUID bit set",
-    "The program runs with the rights of the file owner (dangerous if root).",
+    "The program runs with the rights of its owner; if the owner is root, a flaw in it can give full root access.",
     "If SUID is not needed: chmod u-s <path>"
 };
 
