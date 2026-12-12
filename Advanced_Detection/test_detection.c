@@ -60,6 +60,16 @@ static void run_tests(void)
     expect(TYPE_FILE,      0640,  "/srv/app/.env",          "A005");
     expect(TYPE_FILE,      0460,  "/srv/app/data.txt",      "A006");
     expect(TYPE_SYMLINK,   0777,  "/srv/app/link",          "");
+
+    /* more sensitive names; gshadow is 0640 root:shadow like shadow */
+    expect(TYPE_FILE,      0644,  "/srv/app/server.key",    "A005");
+    expect(TYPE_FILE,      0644,  "/srv/app/.htpasswd",     "A005");
+    expect(TYPE_FILE,      0644,  "/home/u/.ssh/id_ed25519","A005");
+    expect(TYPE_FILE,      0644,  "/home/u/.ssh/id_rsa.pub","");
+    expect(TYPE_FILE,      0640,  "/etc/gshadow",           "");
+    expect(TYPE_FILE,      0644,  "/etc/gshadow",           "A005");
+    expect(TYPE_FILE,      0660,  "/etc/gshadow",           "A005");
+    expect(TYPE_FILE,      0640,  "/srv/backup/gshadow",    "A005");
 }
 
 /* Reads the type and mode of one real path, then runs the engine on it. */

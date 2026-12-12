@@ -38,7 +38,7 @@ static const Finding EXPOSED_SENSITIVE = {
     "chmod go-rw <path>"
 };
 
-/* Same rule for /etc/shadow, where the group is allowed to read. */
+/* Same rule for /etc/shadow and /etc/gshadow, where the group is allowed to read. */
 static const Finding EXPOSED_SHADOW = {
     "A005", "Exposed sensitive file",
     "Password hashes can be read by others, or changed by users other than the owner.",
@@ -73,7 +73,7 @@ static int in_unsafe_location(const char *path)
 static int is_sensitive_file(const char *path)
 {
     static const char *const names[] = {
-        "id_rsa", "id_ecdsa", "id_ed25519", ".env", ".htpasswd", "shadow"
+        "id_rsa", "id_ecdsa", "id_ed25519", ".env", ".htpasswd", "shadow", "gshadow"
     };
     const char *name = base_name(path);
     size_t length = strlen(name);
@@ -112,9 +112,10 @@ void detect_advanced(FileRecord *record)
         add_finding(record, &WRITABLE_EXECUTABLE);
 
     if (is_file && is_sensitive_file(path)) {
-        /* Ubuntu and Debian keep /etc/shadow as 0640 root:shadow,
-           so group read is normal for that file only. */
-        int is_shadow = (strcmp(path, "/etc/shadow") == 0);
+        /* Ubuntu, Debian and Kali keep /etc/shadow and /etc/gshadow as
+           0640 root:shadow, so group read is normal for those files only. */
+        int is_shadow = (strcmp(path, "/etc/shadow") == 0 ||
+                         strcmp(path, "/etc/gshadow") == 0);
         mode_t exposed = S_IWGRP | S_IROTH | S_IWOTH;
 
         if (!is_shadow)
