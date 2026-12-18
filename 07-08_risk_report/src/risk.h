@@ -7,6 +7,7 @@
 #include "detection.h"
 
 
+/* Risk bands derived from the 0-100 score. */
 typedef enum {
     RISK_NONE   = 0,
     RISK_LOW    = 1,
@@ -25,11 +26,13 @@ const char *risk_level_name(RiskLevel level);
 int         risk_is_dangerous(RiskLevel level);
 
 
+/* Final score and its risk band. */
 typedef struct {
     int       score;
     RiskLevel level;
 } RiskResult;
 
+/* One line in the --explain score breakdown. */
 typedef struct {
     const char *code;
     const char *description;
@@ -38,6 +41,7 @@ typedef struct {
 
 #define RISK_MAX_FACTORS 24
 
+/* Inputs for scoring one scanned item. */
 typedef struct {
     const char           *path;
     DetType               type;
@@ -58,6 +62,7 @@ RiskResult risk_assess(const FileRecord *record, uid_t uid, gid_t gid);
 #define RISK_RULE_COUNT 14
 #define RISK_UNKNOWN_RULE_POINTS 15
 
+/* Rule table entry: id, weight in points, and display label. */
 typedef struct {
     const char *rule_id;
     int         points;
@@ -69,6 +74,7 @@ extern const RiskRule risk_rules[RISK_RULE_COUNT];
 int risk_rule_index(const char *rule_id);
 
 
+/* Totals collected across a whole scan. */
 typedef struct {
     long      total;
     long      level_count[RISK_LEVEL_COUNT];

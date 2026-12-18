@@ -15,8 +15,10 @@
 
 #define PROGRESS_STEP 200
 
+/* Kernel virtual directories skipped by default. */
 const char *const audit_pseudo_dirs[AUDIT_PSEUDO_COUNT] = { "/proc", "/sys" };
 
+/* Mutable state for one recursive scan. */
 typedef struct {
     AuditResult        *result;
     const AuditOptions *options;
@@ -83,6 +85,7 @@ static void report_progress(Walker *w)
     }
 }
 
+/* Grow the result array and store one scanned item. */
 static int store_entry(const Walker *w, const FileRecord *record,
                        const FileMetadata *metadata, const PermissionInfo *perm,
                        RiskResult risk)
@@ -120,6 +123,7 @@ static int store_entry(const Walker *w, const FileRecord *record,
     return 0;
 }
 
+/* Process one path through metadata, detection, exposure, risk, and storage. */
 static int visit(Walker *w)
 {
     AuditResult *result = w->result;
@@ -148,12 +152,14 @@ static int visit(Walker *w)
     snprintf(record.path, sizeof record.path, "%s", w->path);
     record.type = type;
     record.mode = metadata.mode;
+    /* Run detection, then add A010 ancestor exposure findings. */
     run_detection(&record);
     add_ancestor_exposure(w->root, &record);
 
     RiskResult risk = risk_assess(&record, metadata.uid, metadata.gid);
     risk_summary_add(&result->summary, record.findings, record.finding_count, risk);
 
+    /* Keep risky entries, and clean entries only when --all is active. */
     if (risk.level != RISK_NONE || w->options->store_clean) {
         if (store_entry(w, &record, &metadata, &perm, risk) != 0) {
             result->out_of_memory = 1;
@@ -170,6 +176,7 @@ static int visit(Walker *w)
     return type == TYPE_DIRECTORY && !w->stop && !is_skipped_pseudo_dir(w);
 }
 
+/* Walk directory entries recursively without following symlinks. */
 static void walk(Walker *w)
 {
     DIR *dir = opendir(w->path);
@@ -212,6 +219,7 @@ static void walk(Walker *w)
     closedir(dir);
 }
 
+/* Resolve and validate the scan root, then walk it. */
 int audit_scan(const char *root, const AuditOptions *options, AuditResult *result)
 {
     static const AuditOptions no_options = { 0, 0, 0, NULL, NULL };
@@ -271,6 +279,7 @@ void audit_free(AuditResult *result)
     memset(result, 0, sizeof *result);
 }
 
+/* Sort by descending score, then by path. */
 static int compare_by_risk(const void *a, const void *b)
 {
     const AuditEntry *x = a;

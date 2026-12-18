@@ -14,6 +14,7 @@
 
 #define COLOR_RESET "\033[0m"
 
+/* Parsed command-line options. */
 typedef struct {
     const char *target;
     RiskLevel   min_level;
@@ -68,6 +69,7 @@ static int parse_level(const char *text, RiskLevel *level)
     return -1;
 }
 
+/* Parse options and accept at most one target directory. */
 static int parse_args(int argc, char **argv, CliOptions *cli)
 {
     memset(cli, 0, sizeof *cli);
@@ -139,6 +141,7 @@ static int parse_args(int argc, char **argv, CliOptions *cli)
     return -1;
 }
 
+/* Escape control characters in file names before printing. */
 static void print_safe(const char *text)
 {
     for (; *text; text++) {
@@ -180,6 +183,7 @@ static void owner_text(char *out, size_t size, uid_t uid, gid_t gid)
     snprintf(out, size, "%s:%s", user_name, group_name);
 }
 
+/* Print one entry; --explain adds its score breakdown. */
 static void print_entry(const AuditEntry *entry, const CliOptions *cli)
 {
     char owner[80];
@@ -205,6 +209,7 @@ static void print_entry(const AuditEntry *entry, const CliOptions *cli)
     }
 }
 
+/* Print risk totals, level counts, and rule hits. */
 static void print_summary(const AuditResult *r)
 {
     const RiskSummary *s = &r->summary;
@@ -263,6 +268,7 @@ int main(int argc, char **argv)
     if (status >= 0)
         return status;
 
+    /* Ask for a directory when none was given on the command line. */
     if (cli.target == NULL) {
         printf("Enter target directory path: ");
         if (fgets(typed, sizeof typed, stdin) == NULL) {
@@ -289,6 +295,7 @@ int main(int argc, char **argv)
 
     printf("File Permission Auditor - Risk Assessment\n\n");
 
+    /* Count matching entries, then print them up to --top. */
     size_t listed = 0, matching = 0;
 
     for (size_t i = 0; i < result.count; i++)
@@ -311,6 +318,7 @@ int main(int argc, char **argv)
 
     print_summary(&result);
 
+    /* Write optional CSV and text reports. */
     int report_status = 0;
     if (cli.csv_path != NULL) {
         if (report_write_csv(&result, cli.csv_path) != 0) {
