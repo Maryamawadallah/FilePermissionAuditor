@@ -5,7 +5,8 @@
 - `src/risk.c` / `src/risk.h` — score 0–100, levels (`NONE` / `LOW` / `MEDIUM` /
   `HIGH`), dangerous-file counting, explanation factors and scan summaries.
 - `src/audit.c` / `src/audit.h` — the integrated scan: walk a folder, read
-  metadata and permissions, run detection, then score every entry.
+  metadata and permissions, run detection, add `A010` ancestor directory
+  exposure analysis, then score every entry.
 - `src/audit_cli.c` — command-line front end for the integrated scan.
 - `tests/test_risk.c` — scenarios, every permission mode, every rule mix and
   the summary totals.

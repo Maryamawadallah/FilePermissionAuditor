@@ -22,8 +22,9 @@ permissions — world-writable files, SUID/SGID bits, exposed sensitive files
 reads metadata with `stat` (P3), analyzes permission bits including
 SUID/SGID/sticky (P4), applies 13 detection rules B001-B005/A001-A008 (P5-6),
 scores each file 0-100 with context adjustments — root-owned, in /tmp,
-sensitive name, writable-SUID floor 85 (P7) — and writes a CSV + text report
-with findings and fixes (P8). The Python GUI (Tkinter + matplotlib, P9-10)
+sensitive name, writable-SUID floor 85 (P7) — adds Ancestor Directory Exposure
+Analysis (world-writable parent without the sticky bit → A010), and writes a
+CSV + text report with findings and fixes (P8). The Python GUI (Tkinter + matplotlib, P9-10)
 runs the C program and shows a dashboard, a sortable/filterable results
 table, per-file details, and report export.
 
@@ -32,7 +33,7 @@ Dangerous = MEDIUM + HIGH.
 
 **Tests.** Every part has tests, all run with `make test-all`:
 scanner/metadata/permissions unit + integration tests (P1-4); all detection
-rule cases (P5-6); 117 scoring + 44 report + 58 end-to-end CLI checks (P7-8);
+rule cases (P5-6); 119 scoring + 44 report + 67 end-to-end CLI checks (P7-8);
 13 GUI backend tests (P9-10). All pass; the C tests also pass under
 AddressSanitizer. Example: a 0777 script scores 70 HIGH (B001+A004), a
 world-readable `.ssh/id_rsa` scores 70 HIGH (A005), clean files are not listed.

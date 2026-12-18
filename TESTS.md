@@ -14,7 +14,7 @@ their own part:
 |---|---|---|
 | `make test` | P1–P8 | The four C unit tests, detection tests, report test + scanner integration (below) |
 | `make test-detection` | P5–P6 | `05-06_detection/tests/test_detection.c`: each rule fires on the right mode/path and clean files fire nothing |
-| `make test-risk` | P7–P8 | 117 risk-scoring checks + 44 report checks + 58 end-to-end CLI checks |
+| `make test-risk` | P7–P8 | 119 risk-scoring checks + 44 report checks + 67 end-to-end CLI checks |
 | `make test-gui` | P9–P10 | `09-10_gui/test_backend.py`: 13 tests — the backend runs the real `build/audit` on a temp tree and checks counts, levels, details, CSV export, hostile file names and error cases |
 
 ## Persons 1–4 (`make test`)
@@ -40,16 +40,18 @@ their own part:
 
 ## Persons 7–8 (`make test-risk`)
 
-- `07-08_risk_report/tests/test_risk.c` — 117 checks of the scoring algorithm alone:
-  every rule weight, context adjustments (root-owned, in `/tmp`, sensitive name), the
-  writable-SUID floor of 85, the 100 cap, level boundaries and dangerous counting;
-  all permission modes and every mix of the 13 rules.
+- `07-08_risk_report/tests/test_risk.c` — 119 checks: 117 of the scoring algorithm
+  alone (every rule weight including `A010`, context adjustments (root-owned, in `/tmp`,
+  sensitive name), the writable-SUID floor of 85, the 100 cap, level boundaries and
+  dangerous counting), all permission modes and every mix of the 14 rules.
 - `07-08_risk_report/tests/test_report.c` — 44 checks: real scan → CSV + text report read
   back (header, rows, scores, summary numbers); hostile file names (leading `=`, quote,
   newline, escape) stay one safe CSV row; NULL/bad-path errors.
-- `07-08_risk_report/tests/test_audit.sh` — 58 end-to-end checks of `build/audit` on a real
-  tree: listing order, `--min`/`--top`/`--all`/`--explain`, `--csv`/`--report` files,
-  hostile names on screen, clean folder, `/proc` + `/sys` skipping and errors.
+- `07-08_risk_report/tests/test_audit.sh` — 67 end-to-end checks of `build/audit` on a real
+  tree: listing order, `--min`/`--top`/`--all`/`--explain`, ancestor directory exposure
+  (`A010`) for an open parent, ignored for sticky/safe parents and outside the scan root,
+  `--csv`/`--report` files, hostile names on screen, clean folder, `/proc` + `/sys`
+  skipping and errors.
 
 ## Persons 9–10 (`make test-gui`)
 
@@ -57,11 +59,11 @@ their own part:
   temporary tree and checks counts, levels, details, CSV export, hostile names, cancel
   and error cases. No window is opened, so it works over SSH.
 
-## Verified results (2026-12-13)
+## Verified results (2026-12-18)
 
 - P1–P4: all passed (22 file-system checks + analyzer + special-permissions + metadata + scanner integration)
 - P5–P6: all detection cases passed, 0 failed
-- P7–P8: 117 + 44 + 58 passed, 0 failed
+- P7–P8: 119 + 44 + 67 passed, 0 failed
 - P9–P10: 13 GUI backend tests OK
 - End-to-end demo: `run.sh` 0777 → 70 HIGH (B001+A004), `.ssh/id_rsa` 0644 →
   70 HIGH (A005), clean file not listed; CSV + text report written correctly.

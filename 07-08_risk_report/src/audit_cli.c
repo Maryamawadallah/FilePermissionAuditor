@@ -1,12 +1,4 @@
-/*
- * Command-line front end for the integrated scan (Persons 1-8).
- *
- *   audit.exe [options] <directory>
- *
- * It is also a small demo of how Person 8 (report) and Persons 9/10 (GUI)
- * read an AuditResult.
- */
-#define _XOPEN_SOURCE 700   /* needed by detection.h with -std=c17 */
+#define _XOPEN_SOURCE 700
 
 #include <ctype.h>
 #include <errno.h>
@@ -18,20 +10,20 @@
 #include <unistd.h>
 
 #include "audit.h"
-#include "report.h"           /* Person 8: CSV + text report */
+#include "report.h"
 
 #define COLOR_RESET "\033[0m"
 
 typedef struct {
     const char *target;
-    RiskLevel   min_level;    /* list entries at or above this level */
-    long        top;          /* 0 = list all */
+    RiskLevel   min_level;
+    long        top;
     int         explain;
     int         color;
     int         verbose;
     int         include_pseudo;
-    const char *csv_path;     /* Person 8: --csv FILE */
-    const char *report_path;  /* Person 8: --report FILE */
+    const char *csv_path;
+    const char *report_path;
 } CliOptions;
 
 static void usage(FILE *out)
@@ -76,7 +68,6 @@ static int parse_level(const char *text, RiskLevel *level)
     return -1;
 }
 
-/* Returns -1 to keep going, or the exit code to stop with. */
 static int parse_args(int argc, char **argv, CliOptions *cli)
 {
     memset(cli, 0, sizeof *cli);
@@ -148,9 +139,6 @@ static int parse_args(int argc, char **argv, CliOptions *cli)
     return -1;
 }
 
-/* File names are controlled by whoever created the file. Never send raw
-   control characters to the terminal (an escape sequence in a name could
-   rewrite the screen), so print them as \xNN. */
 static void print_safe(const char *text)
 {
     for (; *text; text++) {
@@ -275,7 +263,7 @@ int main(int argc, char **argv)
     if (status >= 0)
         return status;
 
-    if (cli.target == NULL) {       /* same behaviour as the team's scanner */
+    if (cli.target == NULL) {
         printf("Enter target directory path: ");
         if (fgets(typed, sizeof typed, stdin) == NULL) {
             fprintf(stderr, "Failed to read input path.\n");
@@ -323,8 +311,6 @@ int main(int argc, char **argv)
 
     print_summary(&result);
 
-    /* Person 8: the files contain every stored entry, whatever the
-       on-screen --min/--top filter showed. */
     int report_status = 0;
     if (cli.csv_path != NULL) {
         if (report_write_csv(&result, cli.csv_path) != 0) {

@@ -1,14 +1,4 @@
-/*
- * Integration layer: one scan = folder walk + metadata + permissions +
- * detection + risk, for every file and directory.
- *
- * NOTE for the team: scanner.c (Persons 1/2) keeps its traversal inside a
- * static function that prints directly, so it cannot be called from here
- * without changing their file. This file therefore has its own small copy of
- * the same idea (opendir/readdir, lstat, never follow symlinks). When the
- * team is ready, replace walk() with a call into scanner.c.
- */
-#define _XOPEN_SOURCE 700   /* needed by detection.h with -std=c17 */
+#define _XOPEN_SOURCE 700
 
 #ifdef _WIN32
 #error "audit.c needs a POSIX system (Linux, Kali, WSL): the SUID/SGID bits and uid/gid do not exist on native Windows."
@@ -27,14 +17,52 @@
 
 const char *const audit_pseudo_dirs[AUDIT_PSEUDO_COUNT] = { "/proc", "/sys" };
 
+static const Finding EXPOSED_ANCESTOR = {
+    "A010", "World-writable parent directory",
+    "A parent directory is writable by everyone and has no sticky bit, so another user can replace or remove this path.",
+    "chmod o-w <parent>, or chmod +t <parent> if it must stay shared"
+};
+
+static void add_ancestor_exposure(const char *root, FileRecord *record)
+{
+    char path[PATH_MAX];
+    size_t root_length = strlen(root);
+
+    snprintf(path, sizeof path, "%s", record->path);
+
+    for (;;) {
+        char *slash = strrchr(path, '/');
+
+        if (slash == NULL || slash == path)
+            break;
+        *slash = '\0';
+
+        if (strncmp(path, root, root_length) != 0 ||
+            (root_length > 1 && path[root_length] != '/' &&
+             path[root_length] != '\0'))
+            break;
+
+        struct stat info;
+
+        if (lstat(path, &info) == 0 && S_ISDIR(info.st_mode) &&
+            (info.st_mode & S_IWOTH) && !(info.st_mode & S_ISVTX)) {
+            add_finding(record, &EXPOSED_ANCESTOR);
+            return;
+        }
+
+        if (strcmp(path, root) == 0)
+            break;
+    }
+}
+
 typedef struct {
     AuditResult        *result;
     const AuditOptions *options;
-    const char         *root;             /* the scanned folder, absolute */
-    char                path[PATH_MAX];   /* the path being visited, shared by all levels */
+    const char         *root;
+    char                path[PATH_MAX];
     size_t              length;
     long                since_progress;
-    int                 stop;             /* out of memory, or cancelled */
+    int                 stop;
 } Walker;
 
 static DetType to_det_type(FileType type)
@@ -48,7 +76,6 @@ static DetType to_det_type(FileType type)
     }
 }
 
-/* "/proc" matches "/proc" and "/proc/1", but not "/procedure". */
 static int path_is_under(const char *path, const char *dir)
 {
     size_t length = strlen(dir);
@@ -57,7 +84,6 @@ static int path_is_under(const char *path, const char *dir)
            (path[length] == '/' || path[length] == '\0');
 }
 
-/* Should visit() stay out of this directory? (a kernel view, see audit.h) */
 static int is_skipped_pseudo_dir(Walker *w)
 {
     if (w->options->include_pseudo_fs)
@@ -67,7 +93,6 @@ static int is_skipped_pseudo_dir(Walker *w)
         if (strcmp(w->path, audit_pseudo_dirs[i]) != 0)
             continue;
 
-        /* The user pointed the scan inside it on purpose: respect that. */
         if (path_is_under(w->root, audit_pseudo_dirs[i]))
             return 0;
 
@@ -133,10 +158,6 @@ static int store_entry(const Walker *w, const FileRecord *record,
     return 0;
 }
 
-/*
- * One path: metadata -> permissions -> detection -> risk.
- * Returns 1 if it is a directory that the caller should walk into.
- */
 static int visit(Walker *w)
 {
     AuditResult *result = w->result;
@@ -145,12 +166,12 @@ static int visit(Walker *w)
     FileRecord record;
     int error = 0;
 
-    if (read_file_metadata(w->path, &metadata, &error) != 0) {   /* Person 3 */
+    if (read_file_metadata(w->path, &metadata, &error) != 0) {
         note_error(w, w->path, error);
         return 0;
     }
 
-    (void)analyze_permissions(metadata.mode, &perm);             /* Person 4 */
+    (void)analyze_permissions(metadata.mode, &perm);
 
     DetType type = to_det_type(metadata.type);
 
@@ -165,9 +186,10 @@ static int visit(Walker *w)
     snprintf(record.path, sizeof record.path, "%s", w->path);
     record.type = type;
     record.mode = metadata.mode;
-    run_detection(&record);                                      /* Persons 5, 6 */
+    run_detection(&record);
+    add_ancestor_exposure(w->root, &record);
 
-    RiskResult risk = risk_assess(&record, metadata.uid, metadata.gid);   /* Person 7 */
+    RiskResult risk = risk_assess(&record, metadata.uid, metadata.gid);
     risk_summary_add(&result->summary, record.findings, record.finding_count, risk);
 
     if (risk.level != RISK_NONE || w->options->store_clean) {
@@ -186,7 +208,6 @@ static int visit(Walker *w)
     return type == TYPE_DIRECTORY && !w->stop && !is_skipped_pseudo_dir(w);
 }
 
-/* w->path is a directory: visit everything inside it. */
 static void walk(Walker *w)
 {
     DIR *dir = opendir(w->path);
@@ -207,7 +228,7 @@ static void walk(Walker *w)
 
         size_t name_length = strlen(name);
         size_t start = base;
-        int need_slash = (base == 0 || w->path[base - 1] != '/');   /* "/" already has one */
+        int need_slash = (base == 0 || w->path[base - 1] != '/');
 
         if (start + (size_t)need_slash + name_length >= sizeof w->path) {
             note_error(w, w->path, ENAMETOOLONG);
@@ -222,7 +243,7 @@ static void walk(Walker *w)
         if (visit(w))
             walk(w);
 
-        w->length = base;          /* go back to the folder path */
+        w->length = base;
         w->path[base] = '\0';
     }
 
@@ -248,7 +269,6 @@ int audit_scan(const char *root, const AuditOptions *options, AuditResult *resul
         return -1;
     }
 
-    /* The detection rules compare absolute paths (/tmp/, /etc/shadow ...). */
     if (realpath(root, resolved) == NULL)
         return -1;
     if (stat(resolved, &info) != 0)
@@ -269,7 +289,7 @@ int audit_scan(const char *root, const AuditOptions *options, AuditResult *resul
     w.length = strlen(resolved);
     memcpy(w.path, resolved, w.length + 1);
 
-    if (visit(&w))      /* the folder itself counts too: it can be world-writable */
+    if (visit(&w))
         walk(&w);
 
     if (!w.stop)

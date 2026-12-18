@@ -52,6 +52,7 @@ are only read.
 | A006 | Group/others have more access than the owner | 10 | Unusual, usually a mistake |
 | A007 | Writable system account file (`/etc/passwd`, `/etc/group`, `/etc/sudoers`, `/etc/sudoers.d/*`) | 50 | Anyone who can write it can add users or root rights |
 | A008 | Hidden SUID/SGID file (name starts with a dot) | 25 | A common way to hide a backdoor |
+| A010 | World-writable parent directory without the sticky bit | 20 | A parent directory others can change exposes the item inside (Version 7 ancestor analysis) |
 
 ### 3.2 Context adjustments (they only apply when a finding exists)
 
@@ -150,8 +151,8 @@ make asan            # everything again with AddressSanitizer + UBSan
 
 | Test | What it proves |
 |---|---|
-| `tests/test_risk.c` | 32 known files give the expected reasons, score and level · all 4096 permission modes × 2 types × 5 paths × 2 owners go through the **real** detection engine and keep the rules (range, level, reasons add up) · all 8192 mixes of the 13 rules × 5 contexts, and adding a finding never lowers a score · edge cases (NULL, repeated and unknown rules, small buffers) · the totals |
-| `tests/test_audit.sh` | A tree with known permissions gives the exact counts, scores and order · `--min`, `--top`, `--all`, `--explain` · hostile file names stay harmless · error messages and exit codes · unreadable folders · `/proc` handling |
+| `tests/test_risk.c` | 119 scoring checks (every rule weight including A010, context adjustments, all 4096 permission modes × 2 types × 5 paths × 2 owners through the **real** detection engine, all 16384 mixes of the 14 rules × 5 contexts, edge cases and totals) |
+| `tests/test_audit.sh` | A tree with known permissions gives the exact counts, scores and order · `--min`, `--top`, `--all`, `--explain` · ancestor exposure (A010) for an open parent, ignored for sticky/safe parents and outside the scan root · hostile file names stay harmless · error messages and exit codes · unreadable folders · `/proc` handling |
 
 Needs a POSIX system (Linux, Kali, WSL). `audit.c` stops the build with a clear
 message on native Windows, because the SUID/SGID bits and uid/gid do not exist there.
@@ -163,6 +164,8 @@ renamed in `05-06_detection/`, add it to `risk_rules[]` too. `make test`
 fails if the engine produces an id the table does not know, or if a rule in the
 table never fires, so the two cannot drift apart unnoticed.
 (Until it is added, a new rule still counts: 15 points.)
+`A010` is emitted by the Version 7 audit scan, not by `run_detection()`, so it
+has its own end-to-end test in `tests/test_audit.sh`.
 
 ## 7. Notes for the team
 
@@ -224,3 +227,19 @@ only reads an `AuditResult`, it never changes the scan or the scoring.
 * **Tests:** `tests/test_report.c` (real scan read back, hostile file
   name, NULL / bad-path errors) plus a `--csv` / `--report` section in
   `tests/test_audit.sh`. Run everything with `make test`.
+
+## 10. Ancestor Directory Exposure Analysis (Version 7)
+
+`add_ancestor_exposure()` in `src/audit.c` checks every scanned item after
+`run_detection()` and before `risk_assess()`:
+
+1. Start from the item's path and walk its parent directories up to the scan root.
+2. Stop at the scan root so directories outside the configured root are ignored.
+3. Use `lstat()` and require a directory (no symlink following).
+4. Flag `A010` when a parent has others-write (`S_IWOTH`) and no sticky bit (`S_ISVTX`).
+5. Stop after the first exposed parent, so one scanned item gets one `A010`.
+
+World-writable parents with the sticky bit (like `/tmp`) are not flagged.
+`A010` has weight 20 in `risk_rules[]`; the existing score calculation is
+unchanged. `tests/test_audit.sh` tests an exposed parent, a sticky parent, a
+safe parent, and a world-writable directory outside the scan root.

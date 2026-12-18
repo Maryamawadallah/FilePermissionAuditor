@@ -145,6 +145,35 @@ expect_match "world-writable points"   "$OUT_EXPLAIN" '^ +B001 +\+40 +World-writ
 expect_match "executable add-on"       "$OUT_EXPLAIN" '^ +A004 +\+30 +World-writable executable$'
 expect_match "open key adjustment"     "$OUT_EXPLAIN" '^ +C03 +\+25 '
 
+echo "== ancestor directory exposure =="
+ANC="$WORK/ancestor"
+mkdir -p "$ANC/exposed/open" "$ANC/sticky/shared" "$ANC/safe/sub" \
+         "$ANC/boundary/inside"
+: > "$ANC/exposed/open/secret.txt"
+: > "$ANC/sticky/shared/secret.txt"
+: > "$ANC/safe/sub/secret.txt"
+: > "$ANC/boundary/inside/secret.txt"
+chmod 777  "$ANC/exposed/open"
+chmod 1777 "$ANC/sticky/shared"
+chmod 777  "$ANC/boundary"
+chmod 755  "$ANC/exposed" "$ANC/sticky" "$ANC/safe" \
+           "$ANC/safe/sub" "$ANC/boundary/inside"
+chmod 644  "$ANC/exposed/open/secret.txt" "$ANC/sticky/shared/secret.txt" \
+           "$ANC/safe/sub/secret.txt" "$ANC/boundary/inside/secret.txt"
+OUT_EXPOSED=$("$AUDIT" --no-color --explain "$ANC/exposed")
+expect_match "A010 factor line"      "$OUT_EXPOSED" '^ +A010 +\+20 +World-writable parent directory$'
+expect_match "exposed file LOW 20"   "$OUT_EXPOSED" '^LOW +20 .*/exposed/open/secret\.txt$'
+expect_count "A010 reported once"    "$OUT_EXPOSED" '^ +A010 +\+[0-9]+ ' 1
+OUT_STICKY=$("$AUDIT" --no-color --all "$ANC/sticky")
+expect_no_match "sticky parent not exposed" "$OUT_STICKY" 'A010'
+expect_match "sticky file clean"     "$OUT_STICKY" '^NONE +0 .*/sticky/shared/secret\.txt$'
+OUT_SAFE=$("$AUDIT" --no-color --all "$ANC/safe")
+expect_no_match "safe parents not exposed" "$OUT_SAFE" 'A010'
+expect_match "safe file clean"       "$OUT_SAFE" '^NONE +0 .*/safe/sub/secret\.txt$'
+OUT_BOUNDARY=$("$AUDIT" --no-color --all "$ANC/boundary/inside")
+expect_no_match "outside ancestor ignored" "$OUT_BOUNDARY" 'A010'
+expect_match "boundary file clean"   "$OUT_BOUNDARY" '^NONE +0 .*/boundary/inside/secret\.txt$'
+
 echo "== --csv / --report (Person 8) =="
 CSV_OUT="$WORK/report.csv"
 TXT_OUT="$WORK/report.txt"

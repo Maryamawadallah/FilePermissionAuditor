@@ -18,7 +18,9 @@ directory walk → metadata → permissions → detection → risk score → CSV
 - Detection rules:
   - **B001–B005** — world-writable files and directories, sticky-bit directories, SUID, SGID.
   - **A001–A008** — writable privileged files, SUID/SGID in unsafe locations, world-writable directories without the sticky bit, world-writable executables, exposed sensitive files, inverted permissions, writable account files, hidden SUID/SGID files.
+  - **A010** — world-writable parent directory without the sticky bit, reported by Ancestor Directory Exposure Analysis.
 - Risk engine: a score from 0 to 100, a level (`NONE` / `LOW` / `MEDIUM` / `HIGH`), and a full explanation of every score.
+- Ancestor Directory Exposure Analysis (Version 7): checks each scanned item's parent directories up to the scan root and flags exposed ancestors as `A010`.
 - CSV and text report generator that neutralises spreadsheet formulas and escapes control characters in file names.
 - Integrated audit CLI (`07-08_risk_report/src/audit_cli.c`).
 - Desktop dashboard (`09-10_gui/`) with KPI cards, charts, a sortable/filterable results table, per-file details and report export.
@@ -106,7 +108,7 @@ Command line, without the GUI:
 
 ## Known limitations
 
-Heuristic scoring from mode bits and names (not file contents); no ACLs or
+Heuristic scoring from mode bits and names; no ACLs or
 capabilities; Linux/WSL2 only; the GUI needs `python3-tk` and `matplotlib`; the
 progress bar is animated because the C scanner reports no percentage.
 
