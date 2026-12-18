@@ -14,6 +14,8 @@
 
 #define COLOR_RESET "\033[0m"
 
+/* ---- Command-line options and parsing ---- */
+
 /* Parsed command-line options. */
 typedef struct {
     const char *target;
@@ -27,6 +29,7 @@ typedef struct {
     const char *report_path;
 } CliOptions;
 
+/* Print command-line help. */
 static void usage(FILE *out)
 {
     fprintf(out,
@@ -50,6 +53,7 @@ static void usage(FILE *out)
         "  -h, --help    this help\n");
 }
 
+/* Compare two strings ignoring case. */
 static int same_text(const char *a, const char *b)
 {
     for (; *a && *b; a++, b++)
@@ -58,6 +62,7 @@ static int same_text(const char *a, const char *b)
     return *a == '\0' && *b == '\0';
 }
 
+/* Parse a risk level name from text. */
 static int parse_level(const char *text, RiskLevel *level)
 {
     for (int i = 0; i < RISK_LEVEL_COUNT; i++) {
@@ -69,7 +74,7 @@ static int parse_level(const char *text, RiskLevel *level)
     return -1;
 }
 
-/* Parse options and accept at most one target directory. */
+/* Parse command-line options and the target directory. */
 static int parse_args(int argc, char **argv, CliOptions *cli)
 {
     memset(cli, 0, sizeof *cli);
@@ -141,6 +146,8 @@ static int parse_args(int argc, char **argv, CliOptions *cli)
     return -1;
 }
 
+/* ---- Output helpers ---- */
+
 /* Escape control characters in file names before printing. */
 static void print_safe(const char *text)
 {
@@ -154,6 +161,7 @@ static void print_safe(const char *text)
     }
 }
 
+/* Return the terminal color for a risk level. */
 static const char *level_color(RiskLevel level)
 {
     switch (level) {
@@ -164,6 +172,7 @@ static const char *level_color(RiskLevel level)
     }
 }
 
+/* Format uid and gid as user:group names. */
 static void owner_text(char *out, size_t size, uid_t uid, gid_t gid)
 {
     const struct passwd *user = getpwuid(uid);
@@ -259,6 +268,9 @@ static void print_summary(const AuditResult *r)
         printf("\nThe scan ran out of memory: these results are partial.\n");
 }
 
+/* ---- Program entry point ---- */
+
+/* Run the command-line scanner. */
 int main(int argc, char **argv)
 {
     CliOptions cli;

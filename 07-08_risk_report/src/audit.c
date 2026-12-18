@@ -15,6 +15,8 @@
 
 #define PROGRESS_STEP 200
 
+/* ---- Constants and internal state ---- */
+
 /* Kernel virtual directories skipped by default. */
 const char *const audit_pseudo_dirs[AUDIT_PSEUDO_COUNT] = { "/proc", "/sys" };
 
@@ -29,6 +31,9 @@ typedef struct {
     int                 stop;
 } Walker;
 
+/* ---- Internal helpers ---- */
+
+/* Convert scanner file type to detection type. */
 static DetType to_det_type(FileType type)
 {
     switch (type) {
@@ -40,6 +45,7 @@ static DetType to_det_type(FileType type)
     }
 }
 
+/* Check if a path is inside a directory. */
 static int path_is_under(const char *path, const char *dir)
 {
     size_t length = strlen(dir);
@@ -48,6 +54,7 @@ static int path_is_under(const char *path, const char *dir)
            (path[length] == '/' || path[length] == '\0');
 }
 
+/* Check if this path is a kernel directory that should be skipped. */
 static int is_skipped_pseudo_dir(Walker *w)
 {
     if (w->options->include_pseudo_fs)
@@ -66,6 +73,7 @@ static int is_skipped_pseudo_dir(Walker *w)
     return 0;
 }
 
+/* Count an unreadable path and print it in verbose mode. */
 static void note_error(Walker *w, const char *path, int error)
 {
     w->result->errors++;
@@ -73,6 +81,7 @@ static void note_error(Walker *w, const char *path, int error)
         fprintf(stderr, "[!] %s: %s\n", path, strerror(error));
 }
 
+/* Send current scan progress to the callback. */
 static void report_progress(Walker *w)
 {
     if (w->options->progress == NULL)
@@ -85,7 +94,9 @@ static void report_progress(Walker *w)
     }
 }
 
-/* Grow the result array and store one scanned item. */
+/* ---- Scan walker ---- */
+
+/* Store one scanned item, growing the result array if needed. */
 static int store_entry(const Walker *w, const FileRecord *record,
                        const FileMetadata *metadata, const PermissionInfo *perm,
                        RiskResult risk)
@@ -123,7 +134,7 @@ static int store_entry(const Walker *w, const FileRecord *record,
     return 0;
 }
 
-/* Process one path through metadata, detection, exposure, risk, and storage. */
+/* Process one scanned path and store its result. */
 static int visit(Walker *w)
 {
     AuditResult *result = w->result;
@@ -219,6 +230,8 @@ static void walk(Walker *w)
     closedir(dir);
 }
 
+/* ---- Public scan API ---- */
+
 /* Resolve and validate the scan root, then walk it. */
 int audit_scan(const char *root, const AuditOptions *options, AuditResult *result)
 {
@@ -268,6 +281,9 @@ int audit_scan(const char *root, const AuditOptions *options, AuditResult *resul
     return 0;
 }
 
+/* ---- Results and sorting ---- */
+
+/* Free all memory owned by a scan result. */
 void audit_free(AuditResult *result)
 {
     if (result == NULL)
@@ -279,7 +295,7 @@ void audit_free(AuditResult *result)
     memset(result, 0, sizeof *result);
 }
 
-/* Sort by descending score, then by path. */
+/* Compare two entries: higher score first, then path. */
 static int compare_by_risk(const void *a, const void *b)
 {
     const AuditEntry *x = a;
@@ -290,12 +306,14 @@ static int compare_by_risk(const void *a, const void *b)
     return strcmp(x->path, y->path);
 }
 
+/* Sort stored entries from highest risk to lowest. */
 void audit_sort_by_risk(AuditResult *result)
 {
     if (result != NULL && result->count > 1)
         qsort(result->entries, result->count, sizeof *result->entries, compare_by_risk);
 }
 
+/* Rebuild the score breakdown for a stored entry. */
 RiskResult audit_entry_explain(const AuditEntry *entry,
                                RiskFactor *factors, int max_factors,
                                int *factor_count)

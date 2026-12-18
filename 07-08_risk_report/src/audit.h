@@ -9,6 +9,8 @@
 #include "permission_analyzer.h"
 #include "risk.h"
 
+/* ---- Data structures ---- */
+
 /* One stored scan result: metadata, findings, and risk score. */
 typedef struct {
     char          *path;
@@ -55,6 +57,8 @@ typedef struct {
     int  cancelled;
     int  out_of_memory;
 } AuditResult;
+
+/* ---- Public API ---- */
 
 /* Scan a directory tree and score every item. */
 int  audit_scan(const char *root, const AuditOptions *options, AuditResult *result);

@@ -7,7 +7,8 @@
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 #define BIT(rule) (1u << (rule))
 
-/* Rule ids index the weight table and its bitmask. */
+/* ---- Rule table ---- */
+
 enum {
     R_B001, R_B002, R_B003, R_B004, R_B005,
     R_A001, R_A002, R_A003, R_A004, R_A005, R_A006, R_A007, R_A008, R_A010
@@ -32,7 +33,8 @@ const RiskRule risk_rules[RISK_RULE_COUNT] = {
     [R_A010] = { "A010", 20, "World-writable parent directory" },
 };
 
-/* Context adjustments, score limits, and location/name tables. */
+/* ---- Context adjustments and score limits ---- */
+
 #define C01_ROOT_OWNED          10
 #define C02_CRITICAL_LOCATION   10
 #define C03_SENSITIVE_OPEN      25
@@ -58,8 +60,9 @@ static const char *const EXPECTED_PRIVILEGED[] = {
     "polkit-agent-helper-1", "ntfs-3g"
 };
 
+/* ---- Helper functions ---- */
 
-/* Path and duplicate-finding helpers. */
+/* Check if a path is inside a directory. */
 static int path_is_under(const char *path, const char *dir)
 {
     size_t length = strlen(dir);
@@ -68,6 +71,7 @@ static int path_is_under(const char *path, const char *dir)
            (path[length] == '/' || path[length] == '\0');
 }
 
+/* Check if a path is inside any directory in a list. */
 static int under_any(const char *path, const char *const *dirs, size_t count)
 {
     for (size_t i = 0; i < count; i++)
@@ -76,6 +80,7 @@ static int under_any(const char *path, const char *const *dirs, size_t count)
     return 0;
 }
 
+/* Check if a file name is a known system program. */
 static int is_expected_privileged(const char *path)
 {
     const char *slash = strrchr(path, '/');
@@ -87,6 +92,7 @@ static int is_expected_privileged(const char *path)
     return 0;
 }
 
+/* Check if this finding is the first with its rule id. */
 static int is_first_with_id(const Finding *const *findings, int i)
 {
     const Finding *f = findings[i];
@@ -106,13 +112,14 @@ static int is_first_with_id(const Finding *const *findings, int i)
     return 1;
 }
 
-/* Collects score breakdown lines within the caller's buffer limit. */
+/* Collects score factors within the caller's output buffer. */
 typedef struct {
     RiskFactor *list;
     int         max;
     int         count;
 } FactorSink;
 
+/* Add one score factor if the output buffer has room. */
 static void sink_add(FactorSink *sink, const char *code,
                      const char *description, int points)
 {
@@ -124,7 +131,9 @@ static void sink_add(FactorSink *sink, const char *code,
     }
 }
 
+/* ---- Risk level functions ---- */
 
+/* Convert a numeric score to a risk level. */
 RiskLevel risk_level_from_score(int score)
 {
     if (score >= RISK_HIGH_MIN)
@@ -136,6 +145,7 @@ RiskLevel risk_level_from_score(int score)
     return RISK_NONE;
 }
 
+/* Return the display name of a risk level. */
 const char *risk_level_name(RiskLevel level)
 {
     switch (level) {
@@ -147,11 +157,13 @@ const char *risk_level_name(RiskLevel level)
     return "UNKNOWN";
 }
 
+/* Check if a risk level is dangerous (MEDIUM or HIGH). */
 int risk_is_dangerous(RiskLevel level)
 {
     return level >= RISK_MEDIUM;
 }
 
+/* Find a rule id in the rule table, or return -1. */
 int risk_rule_index(const char *rule_id)
 {
     if (rule_id == NULL)
@@ -163,8 +175,9 @@ int risk_rule_index(const char *rule_id)
     return -1;
 }
 
+/* ---- Score calculation ---- */
 
-/* Add unique findings, apply context adjustments, then clamp the score. */
+/* Calculate the score and explanation factors for one item. */
 RiskResult risk_evaluate(const RiskInput *in,
                          RiskFactor *factors, int max_factors,
                          int *factor_count)
@@ -268,6 +281,7 @@ RiskResult risk_evaluate(const RiskInput *in,
     return result;
 }
 
+/* Score one file record using its findings and owner. */
 RiskResult risk_assess(const FileRecord *record, uid_t uid, gid_t gid)
 {
     RiskResult none = { 0, RISK_NONE };
@@ -282,14 +296,16 @@ RiskResult risk_assess(const FileRecord *record, uid_t uid, gid_t gid)
     return risk_evaluate(&in, NULL, 0, NULL);
 }
 
+/* ---- Scan summary ---- */
 
-/* Accumulate scan totals and per-rule hit counts. */
+/* Reset a scan summary to zero. */
 void risk_summary_init(RiskSummary *summary)
 {
     if (summary != NULL)
         memset(summary, 0, sizeof *summary);
 }
 
+/* Add one scored item and its findings to the summary. */
 void risk_summary_add(RiskSummary *summary,
                       const Finding *const *findings, int finding_count,
                       RiskResult result)
