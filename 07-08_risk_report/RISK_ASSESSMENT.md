@@ -230,8 +230,9 @@ only reads an `AuditResult`, it never changes the scan or the scoring.
 
 ## 10. Ancestor Directory Exposure Analysis (Version 7)
 
-`add_ancestor_exposure()` in `src/audit.c` checks every scanned item after
-`run_detection()` and before `risk_assess()`:
+`add_ancestor_exposure()` in `src/ancestor_exposure.c` (declared in
+`src/audit.h`) checks every scanned item after `run_detection()` and before
+`risk_assess()`:
 
 1. Start from the item's path and walk its parent directories up to the scan root.
 2. Stop at the scan root so directories outside the configured root are ignored.

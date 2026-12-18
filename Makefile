@@ -26,8 +26,9 @@ META_SRCS     := $(META)/src/metadata.c $(SCANNER)/src/file_system.c
 PERM_SRCS     := $(META)/src/permission_analyzer.c
 DET_SRCS      := $(DET)/src/detection.c $(DET)/src/detect_basic.c $(DET)/src/detect_advanced.c
 RISK_SRCS     := $(RISK)/src/risk.c
+ANCESTOR_SRCS := $(RISK)/src/ancestor_exposure.c
 REPORT_SRCS   := $(RISK)/src/report.c
-AUDIT_LIB_SRCS := $(RISK)/src/audit.c $(RISK_SRCS) $(REPORT_SRCS) \
+AUDIT_LIB_SRCS := $(RISK)/src/audit.c $(ANCESTOR_SRCS) $(RISK_SRCS) $(REPORT_SRCS) \
                   $(META_SRCS) $(PERM_SRCS) $(DET_SRCS)
 AUDIT_SRCS    := $(AUDIT_LIB_SRCS) $(RISK)/src/audit_cli.c
 

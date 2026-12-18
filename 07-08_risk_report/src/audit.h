@@ -59,6 +59,8 @@ void audit_free(AuditResult *result);
 
 void audit_sort_by_risk(AuditResult *result);
 
+void add_ancestor_exposure(const char *root, FileRecord *record);
+
 RiskResult audit_entry_explain(const AuditEntry *entry,
                                RiskFactor *factors, int max_factors,
                                int *factor_count);
