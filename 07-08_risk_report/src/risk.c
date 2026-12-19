@@ -1,12 +1,16 @@
 #define _XOPEN_SOURCE 700
 #include <string.h>
 #include "risk.h"
+/* COUNT: number of items in a fixed-size array. */
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+/* BIT: set one bit in an integer, used as a set of rule hits. */
 #define BIT(rule) (1u << (rule))
 
 /* ---- Rule table ---- */
 enum { B001, B002, B003, B004, B005, A001, A002, A003, A004, A005, A006, A007, A008, A010 };
+/* _Static_assert: compile-time check; the build fails if it is false. */
 _Static_assert(A010 + 1 == RISK_RULE_COUNT, "risk_rules[] and RISK_RULE_COUNT differ");
+/* #id turns the enum name into a string, e.g. B001 becomes "B001". */
 #define R(id, pts, label) [id] = { #id, pts, label }
 const RiskRule risk_rules[RISK_RULE_COUNT] = {
     R(B001, 40, "World-writable"), R(B002, 10, "World-writable directory with sticky bit"), R(B003, 35, "SUID bit set"), R(B004, 25, "SGID bit set on a file"),
@@ -29,6 +33,7 @@ static const char *const EXPECTED_PRIVILEGED[] = {
 /* Check if a path is inside one of the listed directories. */
 static int under_any(const char *path, const char *const *dirs, size_t count)
 {
+    /* strlen: string length; strncmp: compare only the first n characters. */
     for (size_t i = 0; i < count; i++) { size_t n = strlen(dirs[i]); if (strncmp(path, dirs[i], n) == 0 && (path[n] == '/' || path[n] == '\0')) return 1; }
     return 0;
 }
@@ -37,6 +42,7 @@ static int is_first_with_id(const Finding *const *f, int i)
 {
     const char *id = f[i] && f[i]->rule_id ? f[i]->rule_id : "?";
     if (f[i] == NULL) return 0;
+    /* strcmp: compare two whole strings; 0 means they are equal. */
     for (int j = 0; j < i; j++) if (f[j] && strcmp(f[j]->rule_id ? f[j]->rule_id : "?", id) == 0) return 0;
     return 1;
 }
@@ -86,12 +92,14 @@ RiskResult risk_evaluate(const RiskInput *in, RiskFactor *factors, int max_facto
         any = 1;
     }
     if (!any) return result;
+    /* strrchr: find the last '/' so name points to the file name only. */
     const char *path = in->path ? in->path : "", *slash = strrchr(path, '/'), *name = slash ? slash + 1 : path;
     mode_t mode = in->mode;
     int suid = (hit & BIT(B003)) != 0, sgid = (hit & BIT(B004)) != 0, expected = 0;
     for (size_t i = 0; i < COUNT(EXPECTED_PRIVILEGED); i++) if (strcmp(name, EXPECTED_PRIVILEGED[i]) == 0) { expected = 1; break; }
     ADD((suid && in->uid == 0) || (sgid && in->gid == 0), C01_ROOT_OWNED, "C01", "Privileged program owned by root (full system rights)");
     ADD((hit & (BIT(B001) | BIT(A003) | BIT(A004))) && under_any(path, CRITICAL_DIRS, COUNT(CRITICAL_DIRS)), C02_CRITICAL_LOCATION, "C02", "System-critical location (/etc, /usr/bin, ...)");
+    /* S_IROTH/S_IWOTH/S_IWGRP: read/write permission bits for other and group. */
     ADD((hit & BIT(A005)) && (mode & (S_IROTH | S_IWOTH | S_IWGRP)), C03_SENSITIVE_OPEN, "C03", "Sensitive file readable by everyone or writable by others");
     ADD((suid || sgid) && in->type == TYPE_FILE && in->uid == 0 && !(mode & (S_IWGRP | S_IWOTH)) &&
         under_any(path, SYSTEM_BIN_DIRS, COUNT(SYSTEM_BIN_DIRS)) && expected, C04_EXPECTED_BINARY, "C04", "Expected system program (standard name, root-owned, system folder)");
@@ -109,11 +117,13 @@ RiskResult risk_evaluate(const RiskInput *in, RiskFactor *factors, int max_facto
 RiskResult risk_assess(const FileRecord *record, uid_t uid, gid_t gid)
 {
     if (record == NULL) return (RiskResult){ 0, RISK_NONE };
+    /* (RiskInput){...}: compound literal, a temporary struct value. */
     return risk_evaluate(&(RiskInput){ record->path, record->type, record->mode, uid, gid, record->findings, record->finding_count }, NULL, 0, NULL);
 }
 
 /* ---- Scan summary ---- */
 /* Reset a scan summary to zero. */
+/* memset: fill a memory block with zero bytes. */
 void risk_summary_init(RiskSummary *summary) { if (summary != NULL) memset(summary, 0, sizeof *summary); }
 /* Add one scored item and its findings to the summary. */
 void risk_summary_add(RiskSummary *summary, const Finding *const *findings, int finding_count, RiskResult result)

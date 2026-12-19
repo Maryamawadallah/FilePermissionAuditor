@@ -21,6 +21,7 @@ typedef struct {
 /* Print command-line help. */
 static void usage(FILE *out)
 {
+    /* fprintf: formatted output to a stream such as stdout or stderr. */
     fprintf(out,
         "File Permission Auditor - scan a folder and rate every file's risk\n\nUsage: audit.exe [options] <directory>\n\n  --min LEVEL   list only entries at or above LEVEL: none, low, medium, high\n                (default: low)\n  --all         same as --min none (also lists clean files)\n  --top N       list only the N riskiest entries\n  --explain     show how each score was calculated\n  --csv FILE    write all stored entries to a CSV file (Person 8)\n"
         "  --report FILE write a text report: Scan Summary + per-file details (Person 8)\n                Both files contain every stored entry, whatever --min/--top\n                shows on screen; use --all to include clean files too.\n  --include-pseudo  also scan /proc and /sys (skipped by default: the kernel\n                makes many of their files world-writable on purpose)\n"
@@ -29,6 +30,7 @@ static void usage(FILE *out)
 /* Compare two strings ignoring case. */
 static int same_text(const char *a, const char *b)
 {
+    /* tolower: compare letters without caring about upper or lower case. */
     for (; *a && *b; a++, b++) if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
     return *a == '\0' && *b == '\0';
 }
@@ -41,8 +43,11 @@ static int parse_level(const char *text, RiskLevel *level)
 /* Parse command-line options and the target directory. */
 static int parse_args(int argc, char **argv, CliOptions *cli)
 {
+    /* getenv: read an environment variable such as TERM or NO_COLOR. */
     const char *term = getenv("TERM");
+    /* memset: clear the options struct to zero. */
     memset(cli, 0, sizeof *cli);
+    /* isatty: true when stdout is a terminal, so colors are safe. */
     cli->min_level = RISK_LOW; cli->color = isatty(STDOUT_FILENO) && getenv("NO_COLOR") == NULL;
     if (term != NULL && strcmp(term, "dumb") == 0) cli->color = 0;
     for (int i = 1; i < argc; i++) {
@@ -59,6 +64,7 @@ static int parse_args(int argc, char **argv, CliOptions *cli)
             if (i + 1 >= argc) { fprintf(stderr, "Option %s needs a value.\n", arg); return 1; }
             value = argv[++i];
             if (!strcmp(arg, "--min")) { if (parse_level(value, &cli->min_level) != 0) { fprintf(stderr, "Unknown level '%s' (use none, low, medium, high).\n", value); return 1; } }
+            /* strtol: parse the --top value as a long integer. */
             else { n = strtol(value, &end, 10); if (*value == '\0' || *end != '\0' || n < 1) { fprintf(stderr, "--top needs a positive number, got '%s'.\n", value); return 1; } cli->top = n; }
             continue;
         }
@@ -73,6 +79,7 @@ static int parse_args(int argc, char **argv, CliOptions *cli)
 /* Escape control characters in file names before printing. */
 static void print_safe(const char *text)
 {
+    /* printf/putchar: print escaped text or one normal character. */
     for (; *text; text++) { unsigned char c = (unsigned char)*text; if (c < 0x20 || c == 0x7f) printf("\\x%02x", c); else putchar(c); }
 }
 /* Return the terminal color for a risk level. */
@@ -84,7 +91,9 @@ static const char *level_color(RiskLevel level)
 /* Format uid and gid as user:group names. */
 static void owner_text(char *out, size_t size, uid_t uid, gid_t gid)
 {
+    /* getpwuid/getgrgid: turn numeric IDs into user and group names. */
     const struct passwd *user = getpwuid(uid); const struct group *group = getgrgid(gid); char user_name[32], group_name[32];
+    /* snprintf: write formatted text into a fixed-size buffer. */
     if (user) snprintf(user_name, sizeof user_name, "%s", user->pw_name); else snprintf(user_name, sizeof user_name, "%u", (unsigned)uid);
     if (group) snprintf(group_name, sizeof group_name, "%s", group->gr_name); else snprintf(group_name, sizeof group_name, "%u", (unsigned)gid);
     snprintf(out, size, "%s:%s", user_name, group_name);
@@ -122,9 +131,12 @@ int main(int argc, char **argv)
     CliOptions cli; char typed[PATH_MAX]; int status = parse_args(argc, argv, &cli);
     if (status >= 0) return status;
     /* Ask for a directory when none was given on the command line. */
+    /* fgets: read one line of input from the keyboard. */
     if (cli.target == NULL) { printf("Enter target directory path: "); if (fgets(typed, sizeof typed, stdin) == NULL) { fprintf(stderr, "Failed to read input path.\n"); return 1; }
+        /* strcspn: find the first newline so it can be removed. */
         typed[strcspn(typed, "\r\n")] = '\0'; cli.target = typed; }
     AuditOptions options = { .store_clean = (cli.min_level == RISK_NONE), .verbose = cli.verbose, .include_pseudo_fs = cli.include_pseudo }; AuditResult result;
+    /* errno: system error number; strerror: turn that number into text. */
     if (audit_scan(cli.target, &options, &result) != 0) { fprintf(stderr, "Cannot scan '%s': %s\n", cli.target, strerror(errno)); return 1; }
     audit_sort_by_risk(&result); printf("File Permission Auditor - Risk Assessment\n\n");
     /* Count matching entries, then print them up to --top. */

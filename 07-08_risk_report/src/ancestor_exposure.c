@@ -12,11 +12,16 @@ static const Finding EXPOSED_ANCESTOR = {
 void add_ancestor_exposure(const char *root, FileRecord *record)
 {
     char path[PATH_MAX], *slash; size_t root_length = strlen(root); struct stat info;
+    /* strcpy: copy the file path into a local buffer. */
     strcpy(path, record->path);
+    /* strrchr: find the last '/' so we can move up one folder. */
     while ((slash = strrchr(path, '/')) != NULL && slash != path) {
         *slash = '\0';
+        /* strncmp: check the parent is still inside the scan root. */
         if (strncmp(path, root, root_length) != 0 || (root_length > 1 && path[root_length] != '/' && path[root_length] != '\0')) break;
+        /* lstat: read parent info; S_ISDIR: folder; S_IWOTH: others write; S_ISVTX: sticky. */
         if (lstat(path, &info) == 0 && S_ISDIR(info.st_mode) && (info.st_mode & (S_IWOTH | S_ISVTX)) == S_IWOTH) { add_finding(record, &EXPOSED_ANCESTOR); return; }
+        /* strcmp: 0 means the two strings are equal. */
         if (strcmp(path, root) == 0) break;
     }
 }

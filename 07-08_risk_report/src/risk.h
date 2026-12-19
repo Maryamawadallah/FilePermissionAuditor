@@ -4,6 +4,7 @@
 #include <sys/types.h>
 #include "detection.h"
 /* ---- Risk levels and scoring ---- */
+/* typedef: gives a type a shorter name. */
 /* Risk bands derived from the 0-100 score. */
 typedef enum { RISK_NONE = 0, RISK_LOW = 1, RISK_MEDIUM = 2, RISK_HIGH = 3 } RiskLevel;
 #define RISK_LEVEL_COUNT 4
@@ -23,6 +24,7 @@ typedef struct { const char *code; const char *description; int points; } RiskFa
 #define RISK_MAX_FACTORS 24
 /* Inputs for scoring one scanned item. */
 typedef struct {
+    /* mode_t: permission bits; uid_t/gid_t: numeric user and group IDs. */
     const char *path; DetType type; mode_t mode; uid_t uid; gid_t gid;
     const Finding *const *findings; int finding_count;
 } RiskInput;
@@ -35,6 +37,7 @@ RiskResult risk_assess(const FileRecord *record, uid_t uid, gid_t gid);
 #define RISK_UNKNOWN_RULE_POINTS 15
 /* Rule table entry: id, weight in points, and display label. */
 typedef struct { const char *rule_id; int points; const char *label; } RiskRule;
+/* extern: the array is defined in risk.c and declared here for other files. */
 extern const RiskRule risk_rules[RISK_RULE_COUNT];
 /* Find a rule id in the rule table, or return -1. */
 int risk_rule_index(const char *rule_id);
