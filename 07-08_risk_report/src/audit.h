@@ -10,7 +10,6 @@
 #include "risk.h"
 
 /* ---- Data structures ---- */
-
 /* One stored scan result: metadata, findings, and risk score. */
 typedef struct {
     char          *path;
@@ -59,22 +58,16 @@ typedef struct {
 } AuditResult;
 
 /* ---- Public API ---- */
-
 /* Scan a directory tree and score every item. */
 int  audit_scan(const char *root, const AuditOptions *options, AuditResult *result);
-
 /* Release all memory owned by a scan result. */
 void audit_free(AuditResult *result);
-
 /* Sort stored entries from highest risk score to lowest. */
 void audit_sort_by_risk(AuditResult *result);
-
 /* Add A010 when an ancestor is world-writable without the sticky bit. */
 void add_ancestor_exposure(const char *root, FileRecord *record);
-
 /* Rebuild the score breakdown for one stored entry. */
-RiskResult audit_entry_explain(const AuditEntry *entry,
-                               RiskFactor *factors, int max_factors,
-                               int *factor_count);
+RiskResult audit_entry_explain(const AuditEntry *entry, RiskFactor *factors,
+                               int max_factors, int *factor_count);
 
 #endif
