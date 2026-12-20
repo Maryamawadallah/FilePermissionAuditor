@@ -1,5 +1,4 @@
 #define _XOPEN_SOURCE 700
-/* #error: stop compiling on native Windows, where POSIX bits do not exist. */
 #ifdef _WIN32
 #error "audit.c needs a POSIX system (Linux, Kali, WSL): the SUID/SGID bits and uid/gid do not exist on native Windows."
 #endif
@@ -11,160 +10,90 @@
 #include <sys/stat.h>
 #include "audit.h"
 #define PROGRESS_STEP 200
-
 /* ---- Constants and internal state ---- */
-/* Kernel virtual directories skipped by default. */
 const char *const audit_pseudo_dirs[AUDIT_PSEUDO_COUNT] = { "/proc", "/sys" };
 /* Mutable state for one recursive scan. */
-typedef struct {
-    AuditResult *result; const AuditOptions *options; const char *root;
-    char path[PATH_MAX]; size_t length; long since_progress; int stop;
-} Walker;
-
+typedef struct { AuditResult *result; const AuditOptions *options; const char *root; char path[PATH_MAX]; size_t length; long since_progress; int stop; } Walker;
 /* ---- Internal helpers ---- */
 /* Convert scanner file type to detection type. */
-static DetType to_det_type(FileType type)
-{
-    return type == FS_FILE ? TYPE_FILE : type == FS_DIRECTORY ? TYPE_DIRECTORY :
-           type == FS_SYMLINK || type == FS_BROKEN_SYMLINK ? TYPE_SYMLINK : TYPE_OTHER;
-}
+static DetType to_det_type(FileType type) { return type == FS_FILE ? TYPE_FILE : type == FS_DIRECTORY ? TYPE_DIRECTORY : type == FS_SYMLINK || type == FS_BROKEN_SYMLINK ? TYPE_SYMLINK : TYPE_OTHER; }
 /* Check if this path is a kernel directory that should be skipped. */
-static int is_skipped_pseudo_dir(Walker *w)
-{
+static int is_skipped_pseudo_dir(Walker *w) {
     if (w->options->include_pseudo_fs) return 0;
-    for (int i = 0; i < AUDIT_PSEUDO_COUNT; i++) {
-        const char *dir = audit_pseudo_dirs[i];
-        /* strcmp: compare whole strings; strlen: get string length. */
+    for (int i = 0; i < AUDIT_PSEUDO_COUNT; i++) { const char *dir = audit_pseudo_dirs[i]; size_t n = strlen(dir);
         if (strcmp(w->path, dir) != 0) continue;
-        size_t n = strlen(dir);
-        /* strncmp: compare only the first n characters. */
         if (strncmp(w->root, dir, n) == 0 && (w->root[n] == '/' || w->root[n] == '\0')) return 0;
-        w->result->pseudo_skipped[i] = 1; return 1;
-    }
-    return 0;
-}
+        w->result->pseudo_skipped[i] = 1; return 1; }
+    return 0; }
 /* Count an unreadable path and print it in verbose mode. */
-static void note_error(Walker *w, const char *path, int error)
-{
-    w->result->errors++;
-    /* fprintf(stderr, ...): print to the error stream; strerror: error text. */
-    if (w->options->verbose) fprintf(stderr, "[!] %s: %s\n", path, strerror(error));
-}
-/* Send current scan progress to the callback. */
-static void report_progress(Walker *w)
-{
+static void note_error(Walker *w, const char *path, int error) {
+    w->result->errors++; if (w->options->verbose) fprintf(stderr, "[!] %s: %s\n", path, strerror(error)); }
+/* Send current scan progress to the callback; a non-zero answer cancels the scan. */
+static void report_progress(Walker *w) {
     if (w->options->progress == NULL) return;
-    if (w->options->progress(w->path, w->result->summary.total, w->options->progress_user) != 0) { w->result->cancelled = 1; w->stop = 1; }
-}
-
+    if (w->options->progress(w->path, w->result->summary.total, w->options->progress_user) != 0) { w->result->cancelled = 1; w->stop = 1; } }
 /* ---- Scan walker ---- */
 /* Store one scanned item, growing the result array if needed. */
-static int store_entry(const Walker *w, const FileRecord *record, const FileMetadata *metadata, const PermissionInfo *perm, RiskResult risk)
-{
+static int store_entry(const Walker *w, const FileRecord *record, const FileMetadata *metadata, const PermissionInfo *perm, RiskResult risk) {
     AuditResult *result = w->result; AuditEntry *entry;
     if (result->count == result->capacity) {
-        size_t capacity = result->capacity ? result->capacity * 2 : 64;
-        /* realloc: resize an allocated array; old values are kept. */
-        AuditEntry *grown = realloc(result->entries, capacity * sizeof *grown);
+        size_t capacity = result->capacity ? result->capacity * 2 : 64; AuditEntry *grown = realloc(result->entries, capacity * sizeof *grown);
         if (grown == NULL) return -1;
         result->entries = grown; result->capacity = capacity;
     }
-    entry = &result->entries[result->count];
-    /* memset: fill memory with zero bytes before filling the entry. */
-    memset(entry, 0, sizeof *entry);
-    /* strdup: allocate a heap copy of the path string. */
+    entry = &result->entries[result->count]; memset(entry, 0, sizeof *entry);
     if ((entry->path = strdup(w->path)) == NULL) return -1;
     entry->type = record->type; entry->mode = metadata->mode; entry->uid = metadata->uid;
     entry->gid = metadata->gid; entry->size = metadata->size; entry->perm = *perm;
-    entry->finding_count = record->finding_count;
-    /* memcpy: copy raw bytes from the record's findings array. */
-    memcpy(entry->findings, record->findings, sizeof entry->findings);
-    entry->risk = risk; result->count++;
-    return 0;
-}
+    entry->finding_count = record->finding_count; memcpy(entry->findings, record->findings, sizeof entry->findings);
+    entry->risk = risk; result->count++; return 0; }
 /* Process one scanned path and store its result. */
-static int visit(Walker *w)
-{
-    AuditResult *result = w->result; FileMetadata metadata; PermissionInfo perm; FileRecord record = {0}; int error = 0;
+static int visit(Walker *w) { AuditResult *result = w->result; FileMetadata metadata; PermissionInfo perm; FileRecord record = {0}; int error = 0;
     if (read_file_metadata(w->path, &metadata, &error) != 0) { note_error(w, w->path, error); return 0; }
-    (void)analyze_permissions(metadata.mode, &perm);
-    DetType type = to_det_type(metadata.type);
-    long *count = type == TYPE_FILE ? &result->files : type == TYPE_DIRECTORY ? &result->directories : type == TYPE_SYMLINK ? &result->symlinks : &result->others;
-    (*count)++;
-    /* strcpy: copy a string into a fixed-size buffer. */
+    (void)analyze_permissions(metadata.mode, &perm); DetType type = to_det_type(metadata.type);
+    long *count = type == TYPE_FILE ? &result->files : type == TYPE_DIRECTORY ? &result->directories : type == TYPE_SYMLINK ? &result->symlinks : &result->others; (*count)++;
     strcpy(record.path, w->path); record.type = type; record.mode = metadata.mode;
-    /* Run detection, then add A010 ancestor exposure findings. */
     run_detection(&record); add_ancestor_exposure(w->root, &record);
-    RiskResult risk = risk_assess(&record, metadata.uid, metadata.gid);
-    risk_summary_add(&result->summary, record.findings, record.finding_count, risk);
-    /* Keep risky entries, and clean entries only when --all is active. */
+    RiskResult risk = risk_assess(&record, metadata.uid, metadata.gid); risk_summary_add(&result->summary, record.findings, record.finding_count, risk);
     if ((risk.level != RISK_NONE || w->options->store_clean) && store_entry(w, &record, &metadata, &perm, risk) != 0) { result->out_of_memory = 1; w->stop = 1; return 0; }
     if (++w->since_progress >= PROGRESS_STEP) { w->since_progress = 0; report_progress(w); }
-    return type == TYPE_DIRECTORY && !w->stop && !is_skipped_pseudo_dir(w);
-}
+    return type == TYPE_DIRECTORY && !w->stop && !is_skipped_pseudo_dir(w); }
 /* Walk directory entries recursively without following symlinks. */
-static void walk(Walker *w)
-{
-    /* DIR/opendir/readdir/closedir: open, read, and close a directory. */
-    DIR *dir = opendir(w->path); size_t base = w->length; struct dirent *entry;
-    if (dir == NULL) { note_error(w, w->path, errno); return; }
+static void walk(Walker *w) { DIR *dir = opendir(w->path); size_t base = w->length; struct dirent *entry; if (dir == NULL) { note_error(w, w->path, errno); return; }
     while (!w->stop && (entry = readdir(dir)) != NULL) {
-        const char *name = entry->d_name; size_t name_length, start = base; int need_slash;
+        const char *name = entry->d_name; size_t name_length = strlen(name); int need_slash = (base == 0 || w->path[base - 1] != '/');
         if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) continue;
-        name_length = strlen(name); need_slash = (base == 0 || w->path[base - 1] != '/');
-        /* ENAMETOOLONG: error code for a path that is too long. */
-        if (start + (size_t)need_slash + name_length >= sizeof w->path) { note_error(w, w->path, ENAMETOOLONG); continue; }
-        if (need_slash) w->path[start++] = '/';
-        memcpy(w->path + start, name, name_length + 1); w->length = start + name_length;
+        if (base + (size_t)need_slash + name_length >= sizeof w->path) { note_error(w, w->path, ENAMETOOLONG); continue; }
+        if (need_slash) w->path[base++] = '/';
+        memcpy(w->path + base, name, name_length + 1); w->length = base + name_length;
         if (visit(w)) walk(w);
-        w->length = base; w->path[base] = '\0';
-    }
-    closedir(dir);
-}
-
+        w->length = base; w->path[base] = '\0'; }
+    closedir(dir); }
 /* ---- Public scan API ---- */
 /* Resolve and validate the scan root, then walk it. */
-int audit_scan(const char *root, const AuditOptions *options, AuditResult *result)
-{
-    static const AuditOptions no_options = { 0, 0, 0, NULL, NULL };
-    char resolved[PATH_MAX]; struct stat info;
-    /* errno: global error code; EINVAL: bad argument; ENOTDIR: not a folder. */
+int audit_scan(const char *root, const AuditOptions *options, AuditResult *result) { static const AuditOptions no_options = { 0, 0, 0, NULL, NULL }; char resolved[PATH_MAX]; struct stat info;
     if (result == NULL) { errno = EINVAL; return -1; }
-    /* memset: clear the whole result struct before scanning. */
     memset(result, 0, sizeof *result); risk_summary_init(&result->summary);
     if (root == NULL || root[0] == '\0') { errno = EINVAL; return -1; }
-    /* realpath: make the path absolute; stat: read its file information. */
     if (realpath(root, resolved) == NULL || stat(resolved, &info) != 0) return -1;
-    /* S_ISDIR: true when the mode describes a directory. */
     if (!S_ISDIR(info.st_mode)) { errno = ENOTDIR; return -1; }
     strcpy(result->root, resolved);
-    Walker w = { .result = result, .options = options ? options : &no_options, .root = result->root, .length = strlen(resolved) };
-    memcpy(w.path, resolved, w.length + 1);
-    if (visit(&w)) walk(&w);
-    if (!w.stop) report_progress(&w);
-    return 0;
-}
-
+    Walker w = { .result = result, .options = options ? options : &no_options, .root = result->root, .length = strlen(resolved) }; memcpy(w.path, resolved, w.length + 1);
+    if (visit(&w)) { walk(&w); } if (!w.stop) { report_progress(&w); }
+    return 0; }
 /* ---- Results and sorting ---- */
 /* Free all memory owned by a scan result. */
-void audit_free(AuditResult *result)
-{
+void audit_free(AuditResult *result) {
     if (result == NULL) return;
     for (size_t i = 0; i < result->count; i++) free(result->entries[i].path);
-    free(result->entries); memset(result, 0, sizeof *result);
-}
+    free(result->entries); memset(result, 0, sizeof *result); }
 /* Compare two entries: higher score first, then path. */
-static int compare_by_risk(const void *a, const void *b)
-{
-    const AuditEntry *x = a, *y = b; return x->risk.score != y->risk.score ? y->risk.score - x->risk.score : strcmp(x->path, y->path);
-}
+static int compare_by_risk(const void *a, const void *b) {
+    const AuditEntry *x = a, *y = b; return x->risk.score != y->risk.score ? y->risk.score - x->risk.score : strcmp(x->path, y->path); }
 /* Sort stored entries from highest risk to lowest. */
-/* qsort: sort an array using the compare_by_risk function. */
-void audit_sort_by_risk(AuditResult *result) { if (result != NULL && result->count > 1) qsort(result->entries, result->count, sizeof *result->entries, compare_by_risk); }
+void audit_sort_by_risk(AuditResult *result) {
+    if (result != NULL && result->count > 1) qsort(result->entries, result->count, sizeof *result->entries, compare_by_risk); }
 /* Rebuild the score breakdown for a stored entry. */
-RiskResult audit_entry_explain(const AuditEntry *entry, RiskFactor *factors, int max_factors, int *factor_count)
-{
-    if (factor_count != NULL) *factor_count = 0;
-    if (entry == NULL) return (RiskResult){ 0, RISK_NONE };
-    return risk_evaluate(&(RiskInput){ entry->path, entry->type, entry->mode, entry->uid, entry->gid, entry->findings, entry->finding_count }, factors, max_factors, factor_count);
-}
+RiskResult audit_entry_explain(const AuditEntry *entry, RiskFactor *factors, int max_factors, int *factor_count) {
+    if (factor_count != NULL) { *factor_count = 0; } if (entry == NULL) return (RiskResult){ 0, RISK_NONE };
+    return risk_evaluate(&(RiskInput){ entry->path, entry->type, entry->mode, entry->uid, entry->gid, entry->findings, entry->finding_count }, factors, max_factors, factor_count); }
